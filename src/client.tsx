@@ -139,55 +139,72 @@ export function apply(ctx: SlotContext) {
   const pickDirectory = desktop ? () => desktop.pick() : undefined;
   let cleanups: (() => void)[] = [];
   let previous = '';
+  // /compact is decorated once and kept: the command service disposes decorations asynchronously, so
+  // re-decorating on every environment change would collide with the one still being removed.
+  let compactDecoration: (() => void) | undefined;
+  let cloudRole = false;
   const navigation = remoteNavigation();
   const onPaired = ({ managed, role, capabilities, upgrade }: Environment) => {
     const next = JSON.stringify([managed,role,!!upgrade,capabilities?.features]);
     if (next === previous) return;
-    previous = next;
-    for (const cleanup of cleanups.splice(0)) cleanup();
+    for (const cleanup of cleanups.splice(0)) {
+      try { cleanup(); } catch (error) { console.warn('[Harness Sync] 界面清理失败', error); }
+    }
+    // Each entry registers on its own, so one failure cannot hide the rest; any failure leaves this
+    // environment unrecorded and the next poll registers everything again.
+    let failed = false;
+    const add = (register: () => (() => void) | undefined) => {
+      try { const cleanup = register(); if (cleanup) cleanups.push(cleanup); }
+      catch (error) { failed = true; console.warn('[Harness Sync] 界面注册失败，稍后重试', error); }
+    };
     const features = capabilities?.features;
     const sync = !upgrade && features?.sync === true;
-    cleanups.push(ctx.slots.register({ name: 'sidebar.panellist', id: driveId, locale: 'common',
+    cloudRole = role === 'cloud' && sync;
+    add(() => ctx.slots.register({ name: 'sidebar.panellist', id: driveId, locale: 'common',
       label: () => sync ? '网盘' : '网盘设置', order: 1 }, sync ? FolderIcon : SettingsIcon));
     if (managed) {
-      cleanups.push(ctx.slots.register({ name: 'settings.launcher', id: 'harness-platform-account', locale: 'common' }, CloudAccountMenu),
-        ctx.slots.register({ name: 'conversation.input.left', id: 'harness-model-status', locale: 'common',
-          inject: () => ({
-            controller: ctx.slots.entriesOfSlot('settings.section').find(entry => entry.options.id === 'models')?.inject?.().controller,
-            openModels: () => ctx.slots.entriesOfSlot('sidebar.settings').find(entry => entry.store)?.store.create().actions.openSection('models'),
-          }) }, CloudModelNotice));
+      add(() => ctx.slots.register({ name: 'settings.launcher', id: 'harness-platform-account', locale: 'common' }, CloudAccountMenu));
+      add(() => ctx.slots.register({ name: 'conversation.input.left', id: 'harness-model-status', locale: 'common',
+        inject: () => ({
+          controller: ctx.slots.entriesOfSlot('settings.section').find(entry => entry.options.id === 'models')?.inject?.().controller,
+          openModels: () => ctx.slots.entriesOfSlot('sidebar.settings').find(entry => entry.store)?.store.create().actions.openSection('models'),
+        }) }, CloudModelNotice));
     }
-    if (!role || !sync || !features) return;
-    if (role === 'local' && features.remoteControl) cleanups.push(mountLocalAttachments(ctx));
-    if (role === 'cloud' && features.asr) {
-      cleanups.push(ctx.slots.register({name:'conversation.input.activity',id:'company-os-cloud-voice',locale:'common'}, ({sessionId}) =>
-        <VoiceInput key={sessionId} append={text => {
-          const shell = ctx.conversation.input.shell(sessionId);
-          if (shell.requestDraftInitialization({prompt:text, whenDraftExists:'append'}) !== 'applied') throw new Error('草稿暂不可编辑。转写结果：' + text);
-        }}/>));
+    if (role && sync && features) {
+      if (role === 'local' && features.remoteControl) add(() => mountLocalAttachments(ctx));
+      if (role === 'cloud' && features.asr) {
+        add(() => ctx.slots.register({name:'conversation.input.activity',id:'company-os-cloud-voice',locale:'common'}, ({sessionId}) =>
+          <VoiceInput key={sessionId} append={text => {
+            const shell = ctx.conversation.input.shell(sessionId);
+            if (shell.requestDraftInitialization({prompt:text, whenDraftExists:'append'}) !== 'applied') throw new Error('草稿暂不可编辑。转写结果：' + text);
+          }}/>));
+      }
+      const commands = role === 'cloud' && !compactDecoration ? ctx.get?.('commandUi') : undefined;
+      if (commands) {
+        try {
+          compactDecoration = commands.decorate({
+            name:'compact', available:() => cloudRole,
+            ui:{kind:'action', run:({sessionId}:{sessionId:string}) => {
+              void call('compact-session',{id:sessionId}).catch(error =>
+                ctx.conversation.input.shell(sessionId).notify('error',errorText(error)));
+            }},
+          });
+        } catch (error) { failed = true; console.warn('[Harness Sync] /compact 注册失败，稍后重试', error); }
+      }
+      if (role === 'local' && features.cloudInstance) add(() => installMacRelay(ctx.conversation, call, true));
+      if (role === 'cloud' && features.remoteControl) {
+        add(() => installMacRelay(ctx.conversation, call));
+        add(() => ctx.slots.register({ name: 'shell.overlay', id: 'company-os-remote-workspace', locale: 'common', inject: facade }, RemoteWorkspace));
+        add(() => ctx.slots.register({ name: 'main', key: remotePanelId, locale: 'common', inject: facade }, RemoteMac));
+      }
+      add(() => ctx.slots.register({ name: 'shell.overlay', id: 'company-os-subproject', locale: 'common', inject: facade }, ProjectPicker));
+      add(() => mountOriginBadges(role, () => call<Record<string, ConversationBadge>>('badges', { live: true })));
+      if (features.cloudInstance || features.remoteControl) {
+        add(() => ctx.slots.register({ name: 'conversation.input.right', id: 'company-os-execution',
+          locale: 'common', inject: () => ({...facade(), features}) }, ConversationControl));
+      }
     }
-    if (role === 'cloud') {
-      const commands = ctx.get?.('commandUi');
-      if (commands) cleanups.push(commands.decorate({
-        name:'compact', available:() => true,
-        ui:{kind:'action', run:({sessionId}:{sessionId:string}) => {
-          void call('compact-session',{id:sessionId}).catch(error =>
-            ctx.conversation.input.shell(sessionId).notify('error',errorText(error)));
-        }},
-      }));
-    }
-    if (role === 'local' && features.cloudInstance) cleanups.push(installMacRelay(ctx.conversation, call, true));
-    if (role === 'cloud' && features.remoteControl) {
-      cleanups.push(installMacRelay(ctx.conversation, call),
-        ctx.slots.register({ name: 'shell.overlay', id: 'company-os-remote-workspace', locale: 'common', inject: facade }, RemoteWorkspace),
-        ctx.slots.register({ name: 'main', key: remotePanelId, locale: 'common', inject: facade }, RemoteMac));
-    }
-    cleanups.push(ctx.slots.register({ name: 'shell.overlay', id: 'company-os-subproject', locale: 'common', inject: facade }, ProjectPicker),
-      mountOriginBadges(role, () => call<Record<string, ConversationBadge>>('badges', { live: true })));
-    if (features.cloudInstance || features.remoteControl) {
-      cleanups.push(ctx.slots.register({ name: 'conversation.input.right', id: 'company-os-execution',
-        locale: 'common', inject: () => ({...facade(), features}) }, ConversationControl));
-    }
+    previous = failed ? '' : next;
   };
   const treeMode = () => {
     const actions = ctx.uiWorkspace.view ?? ctx.slots.entriesOfSlot('sidebar.workspaces').find(e => e.options.store)?.options.store.create().actions;
@@ -220,6 +237,8 @@ export function apply(ctx: SlotContext) {
       lifetime.abort();
       clearInterval(timer);
       for (const cleanup of cleanups.splice(0)) cleanup();
+      compactDecoration?.();
+      compactDecoration = undefined;
       previous = '';
     };
   });
