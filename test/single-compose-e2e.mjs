@@ -155,7 +155,7 @@ networks:
   const local = {cwd:workspace,env:{...process.env,DSH_HOME:macHome,HOME:macHome,NODE_EXTRA_CA_CERTS:trust,
     DSH_AGENTS_HOME:join(macHome,'empty-agents'),DSH_TELEMETRY_MODE:'DISABLED',SYNC_SLOW_SIDE:'local',SYNC_SIDE:'local',SYNC_WORKSPACE:workspace,SYNC_COORDINATOR:coordinator}};
   await execute(dsh,['web','--dump-config'],{...local,timeout:30_000});
-  await execute(dsh,['plugin','--profile','web','add',join(repo,'dsh-server-'+version+'.tgz')],{...local,timeout:30_000});
+  await execute(dsh,['plugin','--profile','web','add',join(repo,'dsh-server-plugin-'+version+'.tgz')],{...local,timeout:30_000});
   mac = spawn(dsh,['web','--patch',macPatch,'--host','127.0.0.1','--port','0','--no-open'],{...local,stdio:['pipe','pipe','pipe']});
   let macOutput = '';
   for (const stream of [mac.stdout,mac.stderr]) stream.setEncoding('utf8').on('data',chunk=>{macOutput=(macOutput+chunk).slice(-12000);});

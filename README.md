@@ -1,8 +1,17 @@
 # dsh-server
 
-基于 DeepSeek Harness 的自建网盘与对话接力服务：多账号平台、每账号隔离的云端工作区，以及 Mac 桌面插件 `dsh-server`。本项目是社区作品，不是 DeepSeek Harness 官方项目。
+基于 DeepSeek Harness 的自建网盘与对话接力服务：多账号平台、每账号隔离的云端工作区，以及 DSH 插件。本项目是社区作品，不是 DeepSeek Harness 官方项目。
 
-`dsh-server` 为 DeepSeek Harness 提供双向同步工作区。Mac 桌面端和 Linux 云端复用 Harness 自带的工作区、对话和 Web 界面。独立后端管理账号、网盘、云端 Harness 实例和对话接力。手机和电脑使用同一个 Web 地址，每个账号有自己的网盘、工作区和会话。
+仓库包含两个包，共用 `src/` 下的源码和同一个版本号：
+
+| 包 | 目录 | 用途 |
+| --- | --- | --- |
+| `dsh-server-plugin` | `packages/plugin` | 装进 Mac 桌面端和云端 Harness 的插件：网盘、执行位置切换、设备配对 |
+| `dsh-server` | `packages/server` | 服务端平台：账号、网盘存储、每账号云端容器、对话接力 |
+
+`npm run build` 同时构建两个包；`npm run pack:plugin` 和 `npm run pack:server` 分别生成安装包。
+
+`dsh-server-plugin` 为 DeepSeek Harness 提供双向同步工作区。Mac 桌面端和 Linux 云端复用 Harness 自带的工作区、对话和 Web 界面。独立后端管理账号、网盘、云端 Harness 实例和对话接力。手机和电脑使用同一个 Web 地址，每个账号有自己的网盘、工作区和会话。
 
 手机 App 可通过公开接口登录、接收实时事件、审批并切换执行位置。参见[移动端 API v1](docs/mobile-api.md)。
 
@@ -31,7 +40,7 @@ npm run build
 
 ## 安装与配对
 
-1. Mac 桌面端在「插件 → 添加插件」输入本次 `npm pack` 生成的插件包（`.tgz`）的绝对路径，安装后选择「立即启用」。
+1. Mac 桌面端在「插件 → 添加插件」输入 `npm run pack:plugin` 生成的插件包（`dsh-server-plugin-<版本>.tgz`）的绝对路径，安装后选择「立即启用」。
 2. 在 Mac 的「网盘 → 网盘设置」选择「Harness 托管服务」或「自建服务」。前者可直接打开 [harness.chatreg.online 登录页](https://harness.chatreg.online/account/login)，后者填写自己的服务地址。要绑定这台设备，选择本地同步目录并点「网页登录并授权」。可在同步选项里填写需要共享的技能目录。
 3. 在浏览器用管理员分配的账号登录。账号已开启二次验证时输入 TOTP，再输入 Harness 显示的配对码并授权。返回 Harness 后会自动连接。旧服务器仍按其支持的方式提供 `local.json` 配对。
 4. 配对成功后可在网盘设置点「测试连接」，核对已保存的设备凭证和网盘权限。要同步工作区对话，请将同步目录添加为 Harness 工作区。
@@ -48,8 +57,7 @@ npm run build
 
 ```bash
 npm ci
-npm run build
-npm pack
+npm run pack:plugin
 docker build -t harness-runtime:0.2.2-rc.5-tools .
 ```
 
@@ -64,7 +72,7 @@ docker build -t harness-runtime:0.2.2-rc.5-tools .
   "internalPort": 4320,
   "port": 4319,
   "image": "harness-runtime:0.2.2-rc.5-tools",
-  "plugin": "/srv/harness/dsh-server-0.10.6.tgz"
+  "plugin": "/srv/harness/dsh-server-plugin-0.12.0.tgz"
 }
 ```
 
@@ -74,9 +82,9 @@ docker build -t harness-runtime:0.2.2-rc.5-tools .
 export HARNESS_PLATFORM_CONFIG=/srv/harness/platform.json
 read -rs -p '初始密码 ' platform_password
 printf '\n'
-printf '%s\n' "$platform_password" | node dist/platform.js add-user user@example.com
+printf '%s\n' "$platform_password" | node packages/server/dist/platform.js add-user user@example.com
 unset platform_password
-node dist/platform.js
+node packages/server/dist/platform.js
 ```
 
 开源平台使用 HTTPS 公网地址。已有部署默认使用多账号模式，由平台按账号启动独立的 Harness 容器。Caddy、Tailscale Serve 和 systemd 配置见 [多账号部署说明](deploy/open-source/README.md)。
@@ -99,7 +107,7 @@ node dist/platform.js
     searchProvider: qwen-token-plan-search
 - insert:
     - id: qwen-token-plan-search
-      name: dsh-server/qwen-search
+      name: dsh-server-plugin/qwen-search
 ```
 
 ### 云端镜像预装工具
@@ -142,7 +150,7 @@ bash test/chromium-sandbox.sh "$PWD/chromium-seccomp.json"
 
 ```bash
 npm test
-npm pack
+npm run pack:plugin
 node test/native-smoke.mjs
 node test/web-smoke.mjs
 bash test/runtime-tools.sh harness-runtime:0.2.2-rc.5-tools

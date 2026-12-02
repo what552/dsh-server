@@ -103,7 +103,7 @@ docker run --rm --privileged --pid host -v /:/host <任意镜像> chroot /host
 
 ### 4.5 新增文件
 
-- `src/worker-helper.ts`：辅助进程本体，用 Node，不引入额外依赖，打包成 `dist/worker-helper.js`。
+- `src/worker-helper.ts`：辅助进程本体，用 Node，不引入额外依赖，打包成 `packages/server/dist/worker-helper.js`。
 - `deploy/open-source/harness-worker-helper.service`
 - `deploy/open-source/harness-worker-helper.json.example`
 - 测试文件：`test/worker-helper.test.ts`
@@ -113,7 +113,7 @@ docker run --rm --privileged --pid host -v /:/host <任意镜像> chroot /host
 需要停一次服务，大约 5 分钟。
 
 1. 建 ECS 快照。
-2. 部署新版 `dist/`（包含 `worker-helper.js`），写好 `/etc/harness-worker-helper/config.json`，镜像按 digest 锁定。
+2. 部署新版服务端 `packages/server/dist/`（包含 `worker-helper.js`），写好 `/etc/harness-worker-helper/config.json`，镜像按 digest 锁定。
 3. `systemctl stop harness-platform`。辅助进程启动前，要先确认所有账号容器都已经干净停止。上次 alpha.24 迁移时容器被强杀，留下过一个死锁文件，这次不能重演。
 4. 把 `worker-users.json` 迁移到辅助进程的目录，属主改为 root。
 5. 安装并启动 `harness-worker-helper.service`。

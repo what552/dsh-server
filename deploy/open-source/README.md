@@ -73,7 +73,7 @@ tailscale serve status
 
 设置 masterKeyFile 为 dataDir 以外的 0600 文件，由平台用户读取。首次部署可用 `umask 077; openssl rand -out /etc/harness-sync/master.key 32` 生成 32 字节二进制密钥。另行备份密钥并限制访问。账号在网页「安全」区选择开启二次验证，并保存一次性恢复码。已经绑定的 Mac 继续使用现有设备凭证。新设备默认用浏览器授权。已开启 TOTP 的账号在浏览器完成二次验证，再用 Harness 显示的配对码确认设备。
 
-管理命令从持有平台配置及 dataDir 权限的本机终端运行。例如 `node dist/platform.js audit --account user@example.com --since 7d`。密码重置使用 `node dist/platform.js reset-password user@example.com`，新密码经标准输入传入。管理员也可按邮箱运行 disable-user、reset-2fa、revoke-sessions 和 revoke-devices。
+管理命令从持有平台配置及 dataDir 权限的本机终端运行。例如 `node packages/server/dist/platform.js audit --account user@example.com --since 7d`。密码重置使用 `node packages/server/dist/platform.js reset-password user@example.com`，新密码经标准输入传入。管理员也可按邮箱运行 disable-user、reset-2fa、revoke-sessions 和 revoke-devices。
 
 ## 每日加密备份与恢复
 

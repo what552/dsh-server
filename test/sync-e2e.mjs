@@ -12,14 +12,14 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { createHandoffServer } from '../dist/server.js';
-import { createPlatform } from '../dist/platform.js';
+import { createHandoffServer } from '../packages/server/dist/server.js';
+import { createPlatform } from '../packages/server/dist/platform.js';
 
 const cli = process.env.DSH_CLI ?? '/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh';
 const withUi = Boolean(process.env.SYNC_UI);
 const desktop = process.env.SYNC_DESKTOP;
 const archiveOnly = process.env.SYNC_ARCHIVE === '1';
-const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+const pkg = JSON.parse(await readFile(new URL('../packages/plugin/package.json', import.meta.url), 'utf8'));
 const packagePath = fileURLToPath(new URL(`../${pkg.name}-${pkg.version}.tgz`, import.meta.url));
 const fixture = fileURLToPath(new URL('./sync-host.mjs', import.meta.url));
 const root = await realpath(await mkdtemp(join(tmpdir(), 'dsh-sync-e2e-')));

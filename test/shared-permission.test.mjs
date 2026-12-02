@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {build} from './bundle.mjs';
-import {ConversationStore} from '../dist/server.js';
+import {ConversationStore} from '../packages/server/dist/server.js';
 const {lastPermissionChoice,applyPermission} = await build('src/conversation/permission.ts');
 const {controlCommand} = await build('src/conversation/control-broker.ts');
 const {sharedEvents} = await build('src/conversation/protocol.ts');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { ConversationStore, createHandoffServer } from '../dist/server.js';
+import { ConversationStore, createHandoffServer } from '../packages/server/dist/server.js';
 import { build } from './bundle.mjs';
 
 const turn = (n, text) => [

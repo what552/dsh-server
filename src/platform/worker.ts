@@ -49,7 +49,7 @@ async function main() {
   if (await access(join(profile, 'node_modules/dsh-company-os-sync/package.json')).then(() => true, () => false)) {
     await run(cli, ['plugin', '--profile', 'web', 'remove', 'dsh-company-os-sync'], runtime);
   }
-  const syncPlugin = join(profile, 'node_modules/dsh-server');
+  const syncPlugin = join(profile, 'node_modules/dsh-server-plugin');
   const manifest = await readFile(join(syncPlugin, 'package.json'), 'utf8').catch(() => '');
   if (!manifest || JSON.parse(manifest).version !== version) {
     await run(cli, ['plugin', '--profile', 'web', 'add', '/opt/harness-plugin.tgz'], runtime);

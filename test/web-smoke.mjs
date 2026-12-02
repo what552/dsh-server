@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const cli = process.env.DSH_CLI ?? '/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh';
-const metadata = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+const metadata = JSON.parse(await readFile(new URL('../packages/plugin/package.json', import.meta.url), 'utf8'));
 const archive = fileURLToPath(new URL(`../${metadata.name}-${metadata.version}.tgz`, import.meta.url));
 const home = await realpath(await mkdtemp(join(tmpdir(), 'dsh-web-check-')));
 const env = { PATH: process.env.PATH, DSH_HOME: home, DSH_AGENTS_HOME: join(home, 'empty-user-agents'), DSH_TELEMETRY_MODE: 'DISABLED' };

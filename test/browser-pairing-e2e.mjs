@@ -10,12 +10,12 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 import manifest from '../package.json' with {type:'json'};
-import { createPlatform } from '../dist/platform.js';
+import { createPlatform } from '../packages/server/dist/platform.js';
 import { totpFixture } from './totp-fixture.mjs';
 
 const exec = promisify(execFile);
 const dsh = process.env.DSH_CLI ?? '/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh';
-const plugin = fileURLToPath(new URL('../dsh-server-'+manifest.version+'.tgz',import.meta.url));
+const plugin = fileURLToPath(new URL('../dsh-server-plugin-'+manifest.version+'.tgz',import.meta.url));
 const root = await mkdtemp(join(tmpdir(),'harness-browser-pairing-'));
 const home = join(root,'home'), workspace = join(root,'workspace');
 const masterKeyFile = join(root,'test.key');

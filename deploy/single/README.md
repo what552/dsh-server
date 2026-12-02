@@ -99,7 +99,7 @@ docker build -t harness-local-runtime .
 docker build -f deploy/single/Dockerfile --target platform -t harness-local-platform:"$version" .
 docker build -f deploy/single/Dockerfile --target harness --build-arg RUNTIME_IMAGE=harness-local-runtime -t harness-local-harness:"$version" .
 npm ci
-npm pack
+npm run pack:plugin
 SINGLE_COMPOSE_IMAGE_PREFIX=harness-local node test/single-compose-e2e.mjs
 ```
 

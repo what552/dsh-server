@@ -1,4 +1,4 @@
-import manifest from '../package.json' with {type:'json'};
+import manifest from '../packages/plugin/package.json' with {type:'json'};
 
 export const CAPABILITIES_PATH = '/api/v1/capabilities';
 export const PLUGIN_VERSION = manifest.version;

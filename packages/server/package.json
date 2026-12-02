@@ -1,0 +1,23 @@
+{
+  "name": "dsh-server",
+  "version": "0.12.0-alpha.24",
+  "license": "MIT",
+  "private": true,
+  "description": "dsh-server platform: accounts, drive, per-account cloud workspaces and conversation handoff.",
+  "type": "module",
+  "files": [
+    "dist/platform.js",
+    "dist/worker.js",
+    "dist/worker-helper.js",
+    "dist/pdf-renderer.js",
+    "dist/server.js"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/what552/dsh-server.git",
+    "directory": "packages/server"
+  },
+  "engines": {
+    "node": ">=24.9.0"
+  }
+}

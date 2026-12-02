@@ -15,7 +15,7 @@ import { DEVICE_REVOKED } from './routes.js';
 import { CapabilitiesUnavailable, discoverCapabilities, upgradeMessage, type Capabilities } from './capabilities.js';
 import { mountWebPdf } from './web-pdf-tool.js';
 
-export const name = 'dsh-server';
+export const name = 'dsh-server-plugin';
 export const inject = ['sessions', 'agents', 'sessionPersistence', 'agentDefaultModel'];
 
 async function assignedSpace(remote: HttpRemote, signal: AbortSignal): Promise<Space> {

@@ -43,7 +43,7 @@
 
 ```bash
 npm test
-npm pack
+npm run pack:plugin
 SYNC_TEAM_HISTORY=1 SYNC_STANDALONE_DRIVE=1 SYNC_CLOUD_IMAGE=harness-runtime:0.2.2-rc.5 node test/sync-e2e.mjs
 SYNC_UI=1 SYNC_OFFICE_PREVIEW=1 SYNC_STANDALONE_DRIVE=1 SYNC_CLOUD_IMAGE=harness-runtime:0.2.2-rc.5 node test/sync-e2e.mjs
 SYNC_PLATFORM_MAC=1 SYNC_CLOUD_IMAGE=harness-runtime:0.2.2-rc.5 node test/platform-e2e.mjs

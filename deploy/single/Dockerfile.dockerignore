@@ -2,7 +2,9 @@
 !package.json
 !package-lock.json
 !build.mjs
-!cordis.patch.yml
+!packages/
+!packages/**
+packages/*/dist
 !bundled/
 !bundled/**
 !src/

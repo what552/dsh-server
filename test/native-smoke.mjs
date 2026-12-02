@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const cli = process.env.DSH_CLI ?? '/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh';
-const metadata = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+const metadata = JSON.parse(await readFile(new URL('../packages/plugin/package.json', import.meta.url), 'utf8'));
 const packagePath = fileURLToPath(new URL(`../${metadata.name}-${metadata.version}.tgz`, import.meta.url));
 const probeModule = fileURLToPath(new URL('./native-fork-probe.mjs', import.meta.url));
 const root = await realpath(await mkdtemp(join(tmpdir(), 'dsh-native-sync-')));
@@ -33,7 +33,7 @@ async function probe(mode, rollout, place = mode) {
   await run(cli, ['sdk', '--dump-config'], { env, timeout: 10_000 });
   await run(cli, ['plugin', '--profile', 'sdk', 'add', packagePath], { env, timeout: 15_000 });
   const { stdout } = await run(cli, ['sdk', '--dump-config'], { env, timeout: 10_000 });
-  assert.match(stdout, /id: dsh-server/);
+  assert.match(stdout, /id: dsh-server-plugin/);
 
   const child = spawn(cli, ['sdk', '--patch', patch], { env, stdio: ['pipe', 'ignore', 'pipe'] });
   let stderr = '';

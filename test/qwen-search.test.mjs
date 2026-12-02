@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apply } from '../dist/qwen-search.js';
+import { apply } from '../packages/plugin/dist/qwen-search.js';
 
 const keyRef = 'QWEN_TOKEN_PLAN_API_KEY';
 

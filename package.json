@@ -1,56 +1,19 @@
 {
-  "name": "dsh-server",
+  "name": "dsh-server-monorepo",
   "version": "0.12.0-alpha.24",
   "license": "MIT",
   "private": true,
   "type": "module",
-  "main": "./dist/index.js",
-  "exports": {
-    ".": "./dist/index.js",
-    "./client": "./dist/client.js",
-    "./qwen-search": "./dist/qwen-search.js",
-    "./package.json": "./package.json"
-  },
-  "files": [
-    "dist/index.js",
-    "dist/server.js",
-    "dist/setup.js",
-    "dist/client.js",
-    "dist/qwen-search.js",
-    "dist/dsh-session-rename.tgz",
-    "dist/pdf/",
-    "cordis.patch.yml",
-    "managed-web.patch.yml",
-    "dist/platform.js",
-    "dist/pdf-renderer.js",
-    "dist/worker.js",
-    "dist/worker-helper.js"
-  ],
   "scripts": {
     "build": "node build.mjs",
-    "prepack": "npm run build",
     "test": "npm run build && node --test test/*.test.mjs",
-    "handoff:server": "node dist/server.js",
-    "platform": "node dist/platform.js"
-  },
-  "dsh": {
-    "bundle": {
-      "patch": "./cordis.patch.yml"
-    },
-    "client": {
-      "platform": "web",
-      "inject": [
-        "@deepseek-ai/dsh-client-ui-primitives",
-        "@deepseek-ai/dsh-client-ui-layout",
-        "@deepseek-ai/dsh-client-ui-sidebar",
-        "@deepseek-ai/dsh-client-ui-workspace",
-        "@deepseek-ai/dsh-client-ui-conversation"
-      ]
-    }
+    "pack:plugin": "npm run build && npm pack ./packages/plugin",
+    "pack:server": "npm run build && npm pack ./packages/server",
+    "handoff:server": "node packages/server/dist/server.js",
+    "platform": "node packages/server/dist/platform.js"
   },
   "engines": {
-    "node": ">=24.9.0",
-    "dsh": "0.2.2-rc.5"
+    "node": ">=24.9.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

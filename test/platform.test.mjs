@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { build } from './bundle.mjs';
 import { totpFixture } from './totp-fixture.mjs';
-import { createPlatform } from '../dist/platform.js';
+import { createPlatform } from '../packages/server/dist/platform.js';
 
 const password = 'synthetic-harness-password';
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -611,7 +611,7 @@ test('client downloads are public, serve plain release files only, and audit sig
   t.after(() => rm(dir, { recursive: true, force: true }));
   const apk = randomBytes(2048), plugin = randomBytes(512);
   await writeFile(join(dir, 'harness-0.1.apk'), apk);
-  await writeFile(join(dir, 'dsh-server-1.0.0.tgz'), plugin);
+  await writeFile(join(dir, 'dsh-server-plugin-1.0.0.tgz'), plugin);
   await writeFile(join(dir, 'notes.txt'), 'private');
   await writeFile(join(dir, '.hidden.apk'), 'hidden');
   await mkdir(join(dir, 'folder.tgz'));
@@ -629,7 +629,7 @@ test('client downloads are public, serve plain release files only, and audit sig
   assert.match(listing,/href="\/"/);
   assert.match(await (await request('/downloads',{auth})).text(),/href="\/account"/);
   assert.match(listing,/harness-0\.1\.apk/);
-  assert.match(listing,/dsh-server-1\.0\.0\.tgz/);
+  assert.match(listing,/dsh-server-plugin-1\.0\.0\.tgz/);
   assert.ok(listing.includes(sha(apk)));
   assert.doesNotMatch(listing.slice(listing.indexOf('<main')),/notes\.txt|\.hidden|folder\.tgz|escape\.txt/);
   const got=await request('/downloads/harness-0.1.apk',{auth});
@@ -637,7 +637,7 @@ test('client downloads are public, serve plain release files only, and audit sig
   assert.equal(got.headers.get('content-type'),'application/vnd.android.package-archive');
   assert.match(got.headers.get('content-disposition'),/attachment; filename="harness-0\.1\.apk"/);
   assert.equal(sha(Buffer.from(await got.arrayBuffer())),sha(apk));
-  const tgz=await request('/downloads/dsh-server-1.0.0.tgz',{auth});
+  const tgz=await request('/downloads/dsh-server-plugin-1.0.0.tgz',{auth});
   assert.equal(sha(Buffer.from(await tgz.arrayBuffer())),sha(plugin));
   for (const name of ['notes.txt','.hidden.apk','folder.tgz','escape.txt','..%2Fnotes.txt','%2E%2E%2Fetc%2Fhosts','missing.apk'])
     assert.equal((await request('/downloads/'+name,{auth})).status,404,name);

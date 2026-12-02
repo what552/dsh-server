@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { test } from 'node:test';
 
 const run = promisify(execFile);
-const cli = fileURLToPath(new URL('../dist/setup.js', import.meta.url));
+const cli = fileURLToPath(new URL('../packages/plugin/dist/setup.js', import.meta.url));
 
 test('pairing generates private, role-scoped files and does not overwrite an existing pair', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'dsh-pair-test-'));

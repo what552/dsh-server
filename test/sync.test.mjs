@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apply } from '../dist/index.js';
+import { apply } from '../packages/plugin/dist/index.js';
 
 const userId = 'e945d25a-8c48-43ef-916b-09b9c86121ef';
 const spaceId = 'ef05ba0c-b2f4-49c3-8e69-d73b7e34832f';

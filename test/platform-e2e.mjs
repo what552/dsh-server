@@ -15,8 +15,8 @@ import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 
 const root = await realpath(await mkdtemp(join(tmpdir(), 'dsh-platform-e2e-')));
-const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-const entry = fileURLToPath(new URL('../dist/platform.js', import.meta.url));
+const pkg = JSON.parse(await readFile(new URL('../packages/plugin/package.json', import.meta.url), 'utf8'));
+const entry = fileURLToPath(new URL('../packages/server/dist/platform.js', import.meta.url));
 const plugin = fileURLToPath(new URL(`../${pkg.name}-${pkg.version}.tgz`, import.meta.url));
 const password = 'synthetic-test-password';
 const image = process.env.SYNC_CLOUD_IMAGE;
@@ -293,7 +293,7 @@ try {
     await writeFile(pairingFile, JSON.stringify(alice.ticket), { mode: 0o600 });
     const enroll = spawn('python3', [fileURLToPath(new URL('./tty-enroll.py', import.meta.url))], { stdio: ['pipe', 'inherit', 'inherit'] });
     enroll.stdin.end(JSON.stringify({ email: 'alice@example.test', password, command: [process.execPath,
-      fileURLToPath(new URL('../dist/setup.js', import.meta.url)), 'enroll', '--server', origin,
+      fileURLToPath(new URL('../packages/plugin/dist/setup.js', import.meta.url)), 'enroll', '--server', origin,
       '--workspace', macDir, '--dsh-home', macHome, '--ticket', pairingFile] }));
     assert.equal((await once(enroll, 'close'))[0], 0, 'Mac enrollment');
     const settings = JSON.parse(await readFile(join(macHome, 'company-os-sync.json'), 'utf8'));
