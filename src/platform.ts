@@ -16,7 +16,8 @@ import { Accounts, matchesDigest, SESSION_COOKIE, type Login, type Account } fro
 import { MemoryStateBus, type AuditSink, type AuthProvider, type BrokerStore, type StateBus, type Store } from './platform/adapters.js';
 import { Gateway } from './platform/gateway.js';
 import { bearer, bytes, cookie, data, json, redirect, sameOrigin } from './platform/http.js';
-import { accountPage, securityPage, verifyPage, loginPage, challengePage, totpSetupPage, recoveryPage, connectionsPage, setupPage, devicePairingPage, devicePairedPage, downloadsPage, landingPage } from './platform/page.js';
+import { accountPage, securityPage, verifyPage, loginPage, challengePage, totpSetupPage, recoveryPage, connectionsPage, setupPage, devicePairingPage, devicePairedPage, downloadsPage, sitePage } from './platform/page.js';
+import { Site } from './platform/site.js';
 import { Downloads, contentTypes } from './platform/downloads.js';
 import { CHUNK_SIZE, DriveStore } from './platform/storage.js';
 import { DockerWorkers, StaticWorker, type WorkerFactory } from './platform/workers.js';
@@ -44,6 +45,8 @@ interface Options {
   workspaceDomain?: string;
   /** Directory of client release files (.apk, .tgz) published to everyone at /downloads. */
   downloadsDir?: string;
+  /** Directory with optional public home pages: index.html for / and en.html for /en. */
+  siteDir?: string;
   workerFactory: WorkerFactory;
   mode?: 'single' | 'multi';
   initialize?: { email: string; passwordFile?: string; reportLink?(url: string): void };
@@ -94,6 +97,7 @@ export async function createPlatform(options: Options) {
   }
   const mac = new MacExecution(accounts);
   const downloads = new Downloads(options.downloadsDir);
+  const site = new Site(options.siteDir);
   const workspaces = options.workspaceDomain ? await WorkspaceHosts.open(options.workspaceDomain, root,
     () => accounts.activeCloudAccounts().map(account => account.id)) : undefined;
   const workspaceOrigin = (accountId: string) => base.protocol + '//' + workspaces!.hostname(accountId) + (base.port ? ':' + base.port : '');
@@ -633,6 +637,15 @@ export async function createPlatform(options: Options) {
     }
     if (path === '/account/setup' && (method === 'GET' || method === 'POST')) return initializeAccount(req, res, url);
     if (method === 'GET' && path === '/healthz') return json(res, 200, { ok: true });
+    // English pages are public like their Chinese counterparts; the home pages exist only when the operator supplies them.
+    if (method === 'GET' && path === '/en') {
+      const html = await site.page('en');
+      if (html) return sitePage(res, html, 'en');
+      return redirect(res, '/en/downloads');
+    }
+    if (method === 'GET' && path === '/en/downloads') {
+      return downloadsPage(res, await downloads.list(), Boolean(userSession(req)), 'en', await site.page('en') ? '/en' : '/');
+    }
     // Client releases are public: the plugin and App are open source, so anyone may read and fetch them.
     if (method === 'GET' && (path === '/downloads' || path.startsWith('/downloads/'))) {
       const session = userSession(req);
@@ -713,8 +726,11 @@ export async function createPlatform(options: Options) {
     if (method === 'GET' && path === '/account/workspace' && workspaces) return enterWorkspace(req, res, localPath(url.searchParams.get('to')));
     if (path.startsWith('/account/')) throw new ProtocolError(404, '账号页面不存在');
     const session = userSession(req);
-    // Visitors without any session see the public landing page; an expired session still goes straight to sign-in.
-    if (!session && method === 'GET' && path === '/' && !cookie(req.headers.cookie, SESSION_COOKIE)) return landingPage(res);
+    // Visitors without any session see the operator's home page when one is configured; an expired session still goes straight to sign-in.
+    if (!session && method === 'GET' && path === '/' && !cookie(req.headers.cookie, SESSION_COOKIE)) {
+      const html = await site.page('zh');
+      if (html) return sitePage(res, html, 'zh');
+    }
     if (!session && method === 'GET' && (path === '/' || req.headers['sec-fetch-mode'] === 'navigate')) return redirect(res, '/account/login');
     if (!session) throw new ProtocolError(401, '请先登录');
     if (workspaces) {
@@ -846,6 +862,8 @@ interface Config {
   workspaceDomain?: string;
   /** Directory of client release files (.apk, .tgz) published to everyone at /downloads. */
   downloadsDir?: string;
+  /** Directory with optional public home pages: index.html for / and en.html for /en. */
+  siteDir?: string;
   /** Run account containers under their own UIDs. Defaults to on for Linux Docker hosts. */
   separateWorkerUsers?: boolean;
   /** Per-account instance directory cap in MiB, backed by a mounted ext4 image. Off unless set. */

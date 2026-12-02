@@ -1,13 +1,32 @@
 # dsh-server
 
-基于 DeepSeek Harness 的自建网盘与对话接力服务：多账号平台、每账号隔离的云端工作区，以及 DSH 插件。本项目是社区作品，不是 DeepSeek Harness 官方项目。
+**中文** | [English](README.en.md)
+
+基于 DeepSeek Harness 的自建网盘与对话接力服务：多账号平台、每账号隔离的云端工作区，以及 DSH 插件。对话可以在 Mac、云端和手机之间接力执行，网盘、技能和会话保持同步。本项目是社区作品，不是 DeepSeek Harness 官方项目。
+
+## 两个版本，同一套客户端
+
+| | 开源版（自建） | 托管版（Harness Cloud） |
+| --- | --- | --- |
+| 服务端 | 本仓库的 `dsh-server`，部署在你自己的 Linux 服务器上 | 我们运营的 [harness.chatreg.online](https://harness.chatreg.online) |
+| 代码 | 全部公开，MIT 协议 | 功能代码与开源版相同；运维、安全监控和备份配置不公开 |
+| 账号与数据 | 由你管理 | 由我们管理，账号由管理员开通 |
+| 运维 | 自己负责部署、升级和备份 | 我们负责升级、安全监控和备份 |
+
+**插件和 App 只有一套**：Mac 桌面端插件 [`dsh-server-plugin`](https://www.npmjs.com/package/dsh-server-plugin) 和安卓 App 同时支持两个版本，不需要分别安装。在插件的「网盘设置」或 App 登录页选择「托管服务」或「自建服务」，填写服务器地址即可切换。自建服务需要 HTTPS 地址和正规签发的证书。
+
+```sh
+dsh plugin add dsh-server-plugin
+```
+
+## 仓库结构
 
 仓库包含两个包，共用 `src/` 下的源码和同一个版本号：
 
 | 包 | 目录 | 用途 |
 | --- | --- | --- |
-| `dsh-server-plugin` | `packages/plugin` | 装进 Mac 桌面端和云端 Harness 的插件：网盘、执行位置切换、设备配对 |
-| `dsh-server` | `packages/server` | 服务端平台：账号、网盘存储、每账号云端容器、对话接力 |
+| `dsh-server-plugin` | `packages/plugin` | 装进 Mac 桌面端和云端 Harness 的插件：网盘、执行位置切换、设备配对。发布在 npm |
+| `dsh-server` | `packages/server` | 服务端平台：账号、网盘存储、每账号云端容器、对话接力。用于部署，不发布到 npm |
 
 `npm run build` 同时构建两个包；`npm run pack:plugin` 和 `npm run pack:server` 分别生成安装包。
 
@@ -140,7 +159,7 @@ bash test/chromium-sandbox.sh "$PWD/chromium-seccomp.json"
 
 - Mac 与云端使用同一版 Harness。旧版无法读取新版写入的必需会话事件，例如 `team/mode`。升级时先备份 `dataDir`，再更新镜像配置并重启服务，已有会话会从原实例目录加载。
 - 独立服务会为每个账号分配新的网盘与会话数据库。既有 Company OS 接入仍可使用原配对。迁移到独立服务时，先备份原工作区并保留原数据目录，再把所需文件复制到准备重新配对的工作区。旧服务的对话同步库和配对凭证需要单独迁移。
-- 插件包名、已有设备配置文件名与目录状态格式保留，以兼容已安装版本。首次切换服务请使用新的本地同步目录，已有目录的同步状态会校验原账号和空间。
+- 插件包名已从 `dsh-company-os-sync` 改为 `dsh-server-plugin`。云端账号启动时会自动卸载旧插件并安装新插件；Mac 上请在插件页卸载旧插件后安装新插件。设备配置文件名与目录状态格式保留，已有配对继续有效。首次切换服务请使用新的本地同步目录，已有目录的同步状态会校验原账号和空间。
 - 文件通过分片上传，单文件上限 4 GiB。文件发生并发修改时现有同步引擎会保留冲突副本。指定技能目录的内容随对话接力同步，技能和附件各有 8 MiB 的单次传输上限，对话同步请求总上限 24 MiB。
 - 接力恢复已保存的 Harness 会话、工具结果和工作区文件。运行中的本地 GUI 或 shell 进程留在原机器。
 

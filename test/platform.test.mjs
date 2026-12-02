@@ -223,9 +223,9 @@ test('web PDF rendering requires the matching cloud device and accepts only web 
 
 test('one Web entry routes each account to its own Harness and keeps all login credentials at their boundary', async t => {
   const { users: [alice, bob], request, port } = await fixture(t);
-  const landing = await request('/');
-  assert.equal(landing.status, 200);
-  assert.match(await landing.text(), /href="\/account\/login"/);
+  // The open-source server ships no home page: visitors go straight to sign-in.
+  assert.equal((await request('/')).headers.get('location'), '/account/login');
+  assert.equal((await request('/en')).headers.get('location'), '/en/downloads');
   assert.equal((await request('/account/pairing.json')).status, 401);
   const loginForgery = await request('/api/v1/login', { auth: { Origin: 'https://otro.example' }, body: { email: alice.account.email, password } });
   assert.equal(loginForgery.status, 403);
@@ -621,7 +621,11 @@ test('client downloads are public, serve plain release files only, and audit sig
   assert.match(await (await request('/account',{auth})).text(),/href="\/downloads"/);
   assert.equal((await request('/account/downloads')).headers.get('location'),'/downloads');
   assert.equal((await request('/account/downloads/harness-0.1.apk')).headers.get('location'),'/downloads/harness-0.1.apk');
-  assert.match(await (await request('/')).text(),/href="\/downloads"/);
+  const englishDownloads=await (await request('/en/downloads')).text();
+  assert.match(englishDownloads,/<html lang="en">/);
+  assert.match(englishDownloads,/Download clients/);
+  assert.match(englishDownloads,/href="\/downloads\/harness-0\.1\.apk"/);
+  assert.match(englishDownloads,/class="back" href="\/"/);
   const anonymous=await request('/downloads/harness-0.1.apk');
   assert.equal(anonymous.status,200);
   assert.equal(sha(Buffer.from(await anonymous.arrayBuffer())),sha(apk));
@@ -940,4 +944,24 @@ test('refused internal requests and cloud credentials on the public entrance are
   assert.equal(recorded.filter(a => a.startsWith('cloud-token.public')).length, 2);
   assert.ok(recorded.some(a => a.includes('/sync/00000000-0000-4000-8000-000000000000')));
   void bob;
+});
+
+test('an operator-supplied home page is served at / and /en with strict headers, and only those two files are read', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'harness-site-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(join(dir, 'index.html'), '<!doctype html><html lang="zh-CN"><title>首页</title><a href="/en">English</a></html>');
+  await writeFile(join(dir, 'en.html'), '<!doctype html><html lang="en"><title>Home</title></html>');
+  await writeFile(join(dir, 'secret.html'), 'private');
+  const {users:[user],request}=await fixture(t,{testUsers:['visitor'],siteDir:dir});
+  const home=await request('/');
+  assert.equal(home.status,200);
+  assert.match(home.headers.get('content-security-policy'),/default-src 'none'/);
+  assert.match(await home.text(),/<title>首页<\/title>/);
+  const english=await request('/en');
+  assert.equal(english.status,200);
+  assert.match(await english.text(),/<title>Home<\/title>/);
+  assert.match(await (await request('/en/downloads')).text(),/class="back" href="\/en"/);
+  // Signed-in visitors still go to their workspace rather than the home page.
+  assert.doesNotMatch(await (await request('/',{auth:user.auth})).text(),/<title>首页<\/title>/);
+  for (const path of ['/secret.html','/index.html','/en.html','/site/secret.html']) assert.doesNotMatch(await (await request(path)).text(),/private/);
 });

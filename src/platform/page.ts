@@ -75,6 +75,8 @@ a.back:hover {color:var(--ink)}
 .option small {margin:2px 0 0;font-size:13.5px}
 .tile {width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue)}
 .tile svg {width:22px;height:22px}
+.page-nav {display:flex;justify-content:space-between;align-items:center}
+.page-nav .lang {color:var(--blue);font-weight:600}
 .chevron {font-size:22px;color:var(--faint)}
 .releases {display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-top:22px}
 .release {display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--panel)}
@@ -146,12 +148,13 @@ export const icons = {
 
 type Layout = 'card' | 'wide' | 'auth';
 
-function page(response: ServerResponse, html: string, status = 200, layout: Layout | boolean = 'card') {
+function page(response: ServerResponse, html: string, status = 200, layout: Layout | boolean = 'card', lang: Lang = 'zh') {
   const kind: Layout = layout === true ? 'wide' : layout === false ? 'card' : layout;
+  const en = lang === 'en';
   response.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
     'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
-  const head = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>平台账号 · Harness</title><style>${style}</style></head>`;
+  const head = `<!doctype html><html lang="${en ? 'en' : 'zh-CN'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${en ? 'Account' : '平台账号'} · Harness</title><style>${style}</style></head>`;
   if (kind === 'auth') {
     response.end(`${head}<body class="auth"><aside class="hero"><span class="brand" lang="en">${logo}Harness</span>
       <div><h2>Mac 与云端接力的<br>AI 工作区</h2><p>在本机开始的对话，可以交给云端继续执行；网盘、技能和会话在设备之间保持同步。</p>
@@ -161,95 +164,18 @@ function page(response: ServerResponse, html: string, status = 200, layout: Layo
       <small>© Harness Cloud</small></aside><main>${html}</main></body></html>`);
     return;
   }
-  response.end(`${head}<body><header><div class="bar"><a class="brand" href="/account" lang="en">${logo}Harness</a><span class="context">平台账号</span></div></header><main class="${kind === 'wide' ? 'wide' : ''}">${html}</main></body></html>`);
+  response.end(`${head}<body><header><div class="bar"><a class="brand" href="/account" lang="en">${logo}Harness</a><span class="context">${en ? 'Account' : '平台账号'}</span></div></header><main class="${kind === 'wide' ? 'wide' : ''}">${html}</main></body></html>`);
 }
 
-export function landingPage(response: ServerResponse) {
-  const step = (n: number, title: string, text: string) => `<li><span class="num">${n}</span><div><strong>${title}</strong><p>${text}</p></div></li>`;
-  const feature = (svg: string, title: string, text: string) => `<article><span class="tile">${svg}</span><h3>${title}</h3><p>${text}</p></article>`;
-  response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+export type Lang = 'zh' | 'en';
+
+/** An operator-supplied static page, such as a public home page, served with the same strict headers as every other page. */
+export function sitePage(response: ServerResponse, html: string, lang: Lang) {
+  response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Language': lang === 'en' ? 'en' : 'zh-CN',
     'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
-  response.end(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Harness · Mac 与云端接力的 AI 工作区</title><meta name="description" content="Harness 让 AI 对话在 Mac、云端和手机之间接力执行，网盘、技能和会话保持同步。"><style>${style}${landingStyle}</style></head>
-<body class="landing"><header><div class="bar"><a class="brand" href="/" lang="en">${logo}Harness</a><nav><a href="#features">功能</a><a href="#how">使用方式</a><a href="/downloads">下载</a></nav>
-<a class="action primary" href="/account/login">登录</a></div></header>
-<section class="splash"><div class="inner"><span class="eyebrow">Harness Cloud</span>
-<h1>Mac 与云端接力的<br><em>AI 工作区</em></h1>
-<p>在本机开始的对话，合上电脑后交给云端继续执行；回到电脑前，再从最新进度接着来。网盘、技能和会话在 Mac、网页和手机之间保持同步。</p>
-<div class="cta"><a class="action primary big" href="/account/login">登录工作区</a><a class="action big ghost" href="/downloads">下载客户端</a></div>
-<small>暂不开放注册，账号由管理员开通。</small></div>
-<div class="visual" aria-hidden="true"><div class="win"><div class="dots"><i></i><i></i><i></i></div>
-<div class="msg me">把上周的客户访谈整理成一份要点总结</div>
-<div class="msg ai"><b>正在整理 · 云端执行</b><span class="line w90"></span><span class="line w70"></span><span class="line w80"></span></div>
-<div class="handoff">${icons.relay}<span>已从 MacBook 接力到云端</span></div></div></div></section>
-<section id="features" class="block"><h2>为持续进行的工作而设计</h2><div class="grid">
-${feature(icons.relay,'本机与云端接力','随时切换执行位置。断线或关机后，另一端从已保存的历史和文件继续。')}
-${feature(icons.sync,'对话与网盘同步','会话、文件和技能在 Mac、网页和手机之间同步，换设备不丢上下文。')}
-${feature(icons.phone,'手机随时跟进','在手机上查看进度、回答 agent 的提问、审批操作。')}
-${feature(icons.shield,'账号级隔离','每个账号独立的云端环境与数据目录，支持二次验证和设备管理。')}
-</div></section>
-<section id="how" class="block"><h2>三步开始</h2><ol class="how">
-${step(1,'获取账号','由管理员为你开通账号，登录后可开启二次验证。')}
-${step(2,'安装客户端','在<a href="/downloads">下载页</a>获取 Mac 桌面端插件和安卓 App。')}
-${step(3,'配对并开始','在 Mac 上用网页登录完成配对，或直接打开云端工作区开始对话。')}
-</ol></section>
-<footer class="foot"><span class="brand" lang="en">${logo}Harness</span><small>© Harness Cloud</small></footer></body></html>`);
+  response.end(html);
 }
-
-const landingStyle = `
-body.landing {background:var(--bg)}
-.landing .bar {max-width:1120px}
-.landing header nav {display:flex;gap:22px;margin-left:auto;margin-right:8px}
-.landing header nav a {color:var(--muted);text-decoration:none;font-size:14px}
-.landing header nav a:hover {color:var(--ink)}
-.splash {max-width:1120px;margin:auto;padding:clamp(48px,9vh,110px) 28px 72px;display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
-.eyebrow {display:inline-block;font-size:13px;font-weight:600;color:var(--blue);background:var(--blue-soft);padding:4px 12px;border-radius:999px;margin-bottom:20px}
-.splash h1 {font-size:clamp(36px,5vw,60px);line-height:1.12;letter-spacing:-.045em;font-weight:760;margin-bottom:20px}
-.splash h1 em {font-style:normal;background:linear-gradient(90deg,#4c6ef5,#7950f2);-webkit-background-clip:text;background-clip:text;color:transparent}
-.splash p {font-size:17px;line-height:1.7;max-width:34em;margin-bottom:30px}
-.cta {display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-.big {min-height:50px;padding:12px 24px;font-size:15px;border-radius:12px}
-.ghost {background:transparent}
-.splash small {color:var(--faint)}
-.visual {position:relative}
-.visual::before {content:"";position:absolute;inset:-30px;background:radial-gradient(closest-side,color-mix(in srgb,#7950f2 30%,transparent),transparent);filter:blur(30px);z-index:0}
-.win {position:relative;z-index:1;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 20px 22px;box-shadow:var(--shadow),0 30px 60px -20px #3b5bdb40}
-.dots {display:flex;gap:6px;margin-bottom:18px}
-.dots i {width:10px;height:10px;border-radius:50%;background:var(--line)}
-.msg {border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:12px;max-width:88%}
-.msg.me {margin-left:auto;background:var(--blue);color:white;border-bottom-right-radius:4px}
-.msg.ai {background:var(--inset);border-bottom-left-radius:4px;display:grid;gap:8px}
-.msg.ai b {font-size:12.5px;color:var(--blue);font-weight:600}
-.line {height:8px;border-radius:4px;background:color-mix(in srgb,var(--muted) 22%,transparent)}
-.w90 {width:90%}.w80 {width:80%}.w70 {width:70%}
-.handoff {display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent);padding:6px 12px;border-radius:999px}
-.handoff svg {width:16px;height:16px}
-.block {max-width:1120px;margin:auto;padding:56px 28px}
-.block h2 {font-size:clamp(24px,3vw,32px);letter-spacing:-.03em;font-weight:700;margin-bottom:28px;text-align:center}
-.grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
-.grid article {background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
-.grid h3 {margin:16px 0 8px}
-.grid p {font-size:14px;margin:0}
-.how {list-style:none;padding:0;margin:0 auto;max-width:860px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.how li {display:flex;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
-.how p {font-size:14px;margin:6px 0 0}
-.num {flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:white;background:linear-gradient(135deg,#4c6ef5,#7950f2)}
-.foot {max-width:1120px;margin:24px auto 0;padding:28px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
-.foot small {margin:0;color:var(--faint)}
-@media(max-width:900px) {
-  .splash {grid-template-columns:1fr;gap:40px;padding-top:40px}
-  .grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .how {grid-template-columns:1fr}
-}
-@media(max-width:560px) {
-  .landing header nav {display:none}
-  .landing header .action {margin-left:auto}
-  .splash,.block {padding-inline:18px}
-  .grid {grid-template-columns:1fr}
-  .cta .action {flex:1}
-}
-`;
 
 export function loginPage(response: ServerResponse, error?: string, status?: number, pair?: string) {
   page(response, `<h1>登录</h1><p>${pair ? '登录后可授权正在配对的电脑。' : '欢迎回来，请使用你的 Harness 账号登录。'}</p>${error ? '<p role="alert">' + escapeHtml(error) + '</p>' : ''}
@@ -306,10 +232,22 @@ export function accountPage(response: ServerResponse, email: string, totp: boole
 }
 
 const downloadText = {
-  android: { title: '安卓 App', icon: icons.phone, summary: '随时查看对话、网盘文件，在手机上审批和继续任务。',
-    steps: ['在安卓手机的浏览器里打开本页，点「下载安装包」。', '打开下载的文件安装。首次安装需在系统设置里允许「安装未知来源应用」。', '打开 App，用你的账号登录。'] },
-  plugin: { title: 'Mac 桌面端插件', icon: icons.laptop, summary: '让本机 Harness 与云端同步对话和网盘，并支持云端接力。',
-    steps: ['在 Mac 上下载插件包（.tgz），放在不会被删除的位置。', '在 Harness 桌面端打开「插件 → 添加插件」，填入插件包的完整路径，安装后选择「立即启用」。', '在「网盘 → 网盘设置」选择「Harness 托管服务」，点「网页登录并授权」完成配对。'] },
+  zh: {
+    android: { title: '安卓 App', icon: icons.phone, summary: '随时查看对话、网盘文件，在手机上审批和继续任务。',
+      steps: ['在安卓手机的浏览器里打开本页，点「下载安装包」。', '打开下载的文件安装。首次安装需在系统设置里允许「安装未知来源应用」。', '打开 App，选择要连接的服务器，用你在本站的账号登录。'] },
+    plugin: { title: 'Mac 桌面端插件', icon: icons.laptop, summary: '让本机 Harness 与云端同步对话和网盘，并支持云端接力。',
+      steps: ['下载插件包（.tgz）放在不会被删除的位置；或者在终端运行 <code>dsh plugin add dsh-server-plugin</code> 从 npm 安装，跳过下一步。', '在 Harness 桌面端打开「插件 → 添加插件」，填入插件包的完整路径，安装后选择「立即启用」。', '在「网盘 → 网盘设置」选择本站对应的服务器，点「网页登录并授权」完成配对。'] },
+    back: ['← 我的账号', '← 首页'], title: '下载客户端', latest: '最新版', none: '暂未发布', button: '下载安装包', updated: '更新于', verify: '校验文件',
+    intro: '下载 Mac 插件和安卓 App，用本站的账号登录。', other: ['/en/downloads', 'English'],
+  },
+  en: {
+    android: { title: 'Android app', icon: icons.phone, summary: 'Check conversations and drive files, and approve or continue tasks from your phone.',
+      steps: ['Open this page in your Android phone’s browser and tap Download.', 'Open the downloaded file to install it. The first time, allow installing apps from unknown sources in system settings.', 'Open the app, choose the server to connect to, and sign in with your account on this site.'] },
+    plugin: { title: 'Mac desktop plugin', icon: icons.laptop, summary: 'Syncs conversations and drive between Harness on your Mac and the cloud, with cloud handoff.',
+      steps: ['Download the plugin package (.tgz) and keep it somewhere permanent; or run <code>dsh plugin add dsh-server-plugin</code> to install from npm and skip the next step.', 'In the Harness desktop app, open Plugins → Add plugin, enter the package’s full path, and enable it after installing.', 'In Drive → Drive settings, choose the server for this site, then sign in on the web to pair.'] },
+    back: ['← My account', '← Home'], title: 'Download clients', latest: 'Latest', none: 'Not released yet', button: 'Download', updated: 'Updated', verify: 'Verify file',
+    intro: 'Download the Mac plugin and the Android app, then sign in with your account on this site.', other: ['/downloads', '中文'],
+  },
 };
 
 function size(bytes: number) {
@@ -318,24 +256,25 @@ function size(bytes: number) {
 
 const releaseVersion = (name: string) => /(\d+(?:\.\d+)+(?:-[\w.]+?)?)\.(?:apk|tgz)$/i.exec(name)?.[1];
 
-export function downloadsPage(response: ServerResponse, files: Download[], signedIn = false) {
+export function downloadsPage(response: ServerResponse, files: Download[], signedIn = false, lang: Lang = 'zh', home = '/') {
+  const t = downloadText[lang];
   const cards = (['android', 'plugin'] as const).map(kind => {
-    const text = downloadText[kind];
+    const text = t[kind];
     const latest = files.filter(file => file.kind === kind).sort((a, b) => b.modified - a.modified);
     const file = latest[0];
     const version = file && releaseVersion(file.name);
     return `<article class="release"><div class="release-head"><span class="tile">${text.icon}</span>
-        <div><h3>${text.title}</h3>${file ? `<span class="chip">${version ? 'v' + escapeHtml(version) : '最新版'}</span>` : '<span class="chip muted">暂未发布</span>'}</div></div>
+        <div><h3>${text.title}</h3>${file ? `<span class="chip">${version ? 'v' + escapeHtml(version) : t.latest}</span>` : `<span class="chip muted">${t.none}</span>`}</div></div>
       <p>${text.summary}</p>
-      ${file ? `<a class="action primary wide-button" href="/downloads/${encodeURIComponent(file.name)}" download>${icons.download}下载安装包</a>
-      <small class="meta">${size(file.size)} · 更新于 ${new Date(file.modified).toISOString().slice(0, 10)}</small>` : ''}
+      ${file ? `<a class="action primary wide-button" href="/downloads/${encodeURIComponent(file.name)}" download>${icons.download}${t.button}</a>
+      <small class="meta">${size(file.size)} · ${t.updated} ${new Date(file.modified).toISOString().slice(0, 10)}</small>` : ''}
       <ol class="steps">${text.steps.map(step => '<li>' + step + '</li>').join('')}</ol>
-      ${file ? `<details><summary>校验文件</summary><small><code>${escapeHtml(file.name)}</code><br>SHA-256<br><code>${file.sha256}</code></small>
+      ${file ? `<details><summary>${t.verify}</summary><small><code>${escapeHtml(file.name)}</code><br>SHA-256<br><code>${file.sha256}</code></small>
         ${latest.slice(1).map(old => `<small><a href="/downloads/${encodeURIComponent(old.name)}" download><code>${escapeHtml(old.name)}</code></a></small>`).join('')}</details>` : ''}
     </article>`;
   }).join('');
-  page(response, `${signedIn ? backToAccount : '<a class="back" href="/">← 首页</a>'}<h1>下载客户端</h1>
-    <p>Harness 客户端和插件开源发布。使用托管服务需要管理员开通的账号，也可以连接自建服务。</p><div class="releases">${cards}</div>`, 200, true);
+  page(response, `<div class="page-nav">${signedIn ? `<a class="back" href="/account">${t.back[0]}</a>` : `<a class="back" href="${home}">${t.back[1]}</a>`}<a class="back lang" href="${t.other[0]}">${t.other[1]}</a></div><h1>${t.title}</h1>
+    <p>${t.intro}</p><div class="releases">${cards}</div>`, 200, true, lang);
 }
 
 export function securityPage(response: ServerResponse, totp: boolean, error?: string, status = 200) {
