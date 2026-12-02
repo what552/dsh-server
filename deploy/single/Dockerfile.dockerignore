@@ -1,0 +1,9 @@
+**
+!package.json
+!package-lock.json
+!build.mjs
+!cordis.patch.yml
+!bundled/
+!bundled/**
+!src/
+!src/**

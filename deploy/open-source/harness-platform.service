@@ -1,0 +1,32 @@
+[Unit]
+Description=Harness account and workspace platform
+After=network-online.target harness-worker-helper.service harness-worker-firewall.service
+Requires=harness-worker-helper.service harness-worker-firewall.service
+Wants=network-online.target
+
+[Service]
+User=harness
+Group=harness
+# No docker group: account workers are started by harness-worker-helper.service (platform.json "workerHelper").
+WorkingDirectory=/opt/harness-sync
+Environment=HARNESS_PLATFORM_CONFIG=/etc/harness-sync/platform.json
+ExecStart=/opt/harness-sync/bin/node /opt/harness-sync/dist/platform.js
+Restart=on-failure
+TimeoutStopSec=90
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/var/lib/harness-sync
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

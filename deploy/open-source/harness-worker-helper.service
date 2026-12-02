@@ -1,0 +1,23 @@
+[Unit]
+Description=Harness worker helper (the only process with Docker access)
+After=docker.service harness-worker-firewall.service
+Requires=docker.service harness-worker-firewall.service
+Before=harness-platform.service
+PartOf=docker.service
+
+[Service]
+# Root, because Docker access is root. It accepts only the fixed requests in src/worker-helper.ts,
+# over a socket that only the platform's group can open.
+ExecStart=/opt/harness-sync/bin/node /opt/harness-sync/dist/worker-helper.js /etc/harness-worker-helper/config.json
+RuntimeDirectory=harness-worker-helper
+RuntimeDirectoryMode=0755
+Restart=on-failure
+TimeoutStopSec=60
+UMask=0077
+NoNewPrivileges=true
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

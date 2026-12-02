@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "会话重命名",
+    "description": "通过 /rename 命令或 session_rename 工具重命名当前会话标题。"
+  }
+}

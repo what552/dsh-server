@@ -1,0 +1,10 @@
+[Unit]
+Description=Create an encrypted Harness backup on another host
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+EnvironmentFile=/etc/harness-sync/backup.env
+ExecStart=/opt/harness-sync/deploy/open-source/backup.sh

@@ -1,0 +1,9 @@
+{
+  auto_https disable_redirects
+}
+
+https://{$HARNESS_DOMAIN} {
+  reverse_proxy platform-front:14443 {
+    header_up X-Forwarded-For {remote_host}
+  }
+}

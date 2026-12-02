@@ -1,0 +1,8 @@
+# Final overlay for platform-managed workers. Direct dsh web and the desktop retain their own account UI.
+- id: ui-settings-account
+  disabled: true
+- id: ui-account-notifications
+  disabled: true
+- id: ui-settings-models
+  config:
+    credentialOnboarding: false

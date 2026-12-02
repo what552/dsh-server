@@ -1,0 +1,15 @@
+dist/
+*.tgz
+node_modules/
+__pycache__/
+.DS_Store
+.env
+.env.*
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+company-os-sync.json
+/handoff-config/
+/server.json
+/local.json
+/cloud.json

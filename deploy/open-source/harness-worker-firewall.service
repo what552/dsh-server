@@ -1,0 +1,12 @@
+[Unit]
+Description=Restrict traffic from the Harness worker bridge
+After=docker.service network-online.target
+Requires=docker.service
+PartOf=docker.service
+Before=harness-platform.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=HARNESS_PLATFORM_CONFIG=/etc/harness-sync/platform.json
+ExecStart=/usr/bin/python3 /opt/harness-sync/deploy/open-source/install-worker-firewall.py

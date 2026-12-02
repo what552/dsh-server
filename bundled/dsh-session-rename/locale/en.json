@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session rename",
+    "description": "Rename the current session title from the /rename command or the session_rename tool."
+  }
+}

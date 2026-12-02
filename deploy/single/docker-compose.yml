@@ -1,0 +1,82 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      HARNESS_DOMAIN: ${HARNESS_DOMAIN:?Set HARNESS_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "443:443"
+    networks:
+      front:
+        aliases: [caddy-front]
+      edge: {}
+
+  platform:
+    image: ${HARNESS_IMAGE_PREFIX:-ghcr.io/deepseek-harness/sync}-platform:${HARNESS_VERSION:-0.12.0-alpha.24}
+    restart: unless-stopped
+    user: "1000:1000"
+    init: true
+    environment:
+      HARNESS_DEPLOYMENT_MODE: single
+      HARNESS_PUBLIC_URL: https://${HARNESS_DOMAIN:?Set HARNESS_DOMAIN}
+      HARNESS_ADMIN_EMAIL: ${HARNESS_ADMIN_EMAIL:?Set HARNESS_ADMIN_EMAIL}
+    volumes:
+      - platform_data:/data
+      - platform_security:/security
+      - instance:/instance
+    depends_on:
+      - caddy
+      - harness
+    networks:
+      front:
+        aliases: [platform-front]
+      back:
+        aliases: [platform-back]
+
+  harness:
+    image: ${HARNESS_IMAGE_PREFIX:-ghcr.io/deepseek-harness/sync}-harness:${HARNESS_VERSION:-0.12.0-alpha.24}
+    restart: unless-stopped
+    init: true
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    memswap_limit: 2g
+    cpus: 1.5
+    pids_limit: 512
+    environment:
+      HOME: /instance/home
+      DSH_HOME: /instance/home
+      DSH_TELEMETRY_MODE: DISABLED
+      HARNESS_PUBLIC_URL: https://${HARNESS_DOMAIN:?Set HARNESS_DOMAIN}
+      HARNESS_PLUGIN_VERSION: ${HARNESS_VERSION:-0.12.0-alpha.24}
+      HARNESS_STATIC_WORKER: "1"
+      HARNESS_INTERNAL_HOST: platform-back
+      HARNESS_INTERNAL_PORT: "14444"
+      HARNESS_WORKER_BIND: harness-backend
+      HARNESS_WORKSPACE_PATH: /instance/workspace
+    volumes:
+      - instance:/instance
+    networks:
+      back:
+        aliases: [harness-backend]
+      egress: {}
+
+networks:
+  front:
+    internal: true
+  back:
+    internal: true
+  edge: {}
+  egress: {}
+
+volumes:
+  caddy_data:
+  caddy_config:
+  platform_data:
+  platform_security:
+  instance:

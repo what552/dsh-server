@@ -1,0 +1,11 @@
+{
+  "socket": "/run/harness-worker-helper/socket",
+  "socketGid": 988,
+  "dataDir": "/var/lib/harness-worker",
+  "image": "sha256:<image id from docker image inspect --format {{.Id}}>",
+  "plugin": "/opt/harness-sync/harness-plugin.tgz",
+  "entry": "/opt/harness-sync/dist/worker.js",
+  "pdfEntry": "/opt/harness-sync/dist/pdf-renderer.js",
+  "limits": { "memoryMiB": 2048, "cpus": 1.5, "pids": 512 },
+  "instanceQuotaMiB": 5120
+}

@@ -1,0 +1,53 @@
+name: Single-account release images
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+  packages: write
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the release version
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          test "$GITHUB_REF_NAME" = "v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the pinned Harness runtime
+        run: docker build --tag harness-runtime:release .
+      - name: Build and publish paired images
+        env:
+          PREFIX: ${{ steps.release.outputs.prefix }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          docker build --file deploy/single/Dockerfile --target platform --tag "$PREFIX-platform:$VERSION" .
+          docker build --file deploy/single/Dockerfile --target harness --build-arg RUNTIME_IMAGE=harness-runtime:release --tag "$PREFIX-harness:$VERSION" .
+          docker push "$PREFIX-platform:$VERSION"
+          docker push "$PREFIX-harness:$VERSION"
+      - name: Prepare the versioned Compose bundle
+        env:
+          PREFIX: ${{ steps.release.outputs.prefix }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/harness-deploy
+          cp deploy/single/Caddyfile deploy/single/.env.example deploy/single/README.md /tmp/harness-deploy/
+          sed -e "s#ghcr.io/deepseek-harness/sync#$PREFIX#g" -e "s#HARNESS_VERSION:-[^}]*#HARNESS_VERSION:-$VERSION#g" \
+            deploy/single/docker-compose.yml > /tmp/harness-deploy/docker-compose.yml
+          tar -C /tmp/harness-deploy -czf "harness-single-$VERSION.tar.gz" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harness-single-${{ steps.release.outputs.version }}
+          path: harness-single-${{ steps.release.outputs.version }}.tar.gz

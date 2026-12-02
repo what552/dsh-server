@@ -1,0 +1,55 @@
+# Use instead of Caddyfile when platform.json sets workspaceDomain to the same value as HARNESS_DOMAIN.
+# Needs a wildcard DNS record *.HARNESS_DOMAIN pointing at this host.
+{
+	on_demand_tls {
+		# The platform answers 200 only for its own host and workspace hosts it has issued, so strangers
+		# cannot make Caddy request certificates and use up the Let's Encrypt limit for the domain.
+		ask http://127.0.0.1:4319/__harness/tls
+	}
+}
+
+# Access log for investigating abuse. Credentials in Cookie and Authorization are redacted by Caddy
+# by default; one-use tickets and pairing ids in query strings are replaced here. Kept in Caddy's own
+# state directory (0700), rotated at 50 MiB, at most 10 files and 30 days.
+(access_log) {
+	log {
+		output file {$HARNESS_ACCESS_LOG:/var/lib/harness-https/logs/access.log} {
+			roll_size 50MiB
+			roll_keep 10
+			roll_keep_for 720h
+			mode 0600
+		}
+		format filter {
+			request>uri query {
+				replace ticket REDACTED
+				replace token REDACTED
+				replace pair REDACTED
+			}
+			request>headers>Referer delete
+			request>remote_port delete
+		}
+	}
+}
+
+{$HARNESS_DOMAIN} {
+	import access_log
+	request_body {
+		max_size 32MiB
+	}
+	reverse_proxy 127.0.0.1:4319 {
+		flush_interval -1
+	}
+}
+
+*.{$HARNESS_DOMAIN} {
+	import access_log
+	tls {
+		on_demand
+	}
+	request_body {
+		max_size 32MiB
+	}
+	reverse_proxy 127.0.0.1:4319 {
+		flush_interval -1
+	}
+}
