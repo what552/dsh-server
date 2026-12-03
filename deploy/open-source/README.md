@@ -58,6 +58,18 @@ tailscale serve --bg --https=443 http://127.0.0.1:4319
 tailscale serve status
 ```
 
+## 升级
+
+1. 构建：`npm ci`、`npm test`、`npm run pack:plugin`。
+2. 备份 `/opt/harness-sync/dist/`、`harness-plugin.tgz` 和两份配置，以便回滚。
+3. 把 `packages/server/dist/*.js` 放进 `/opt/harness-sync/dist/`，插件包覆盖 `/opt/harness-sync/harness-plugin.tgz`，文件名和路径都不变。
+4. **只执行一条重启命令**：
+   - 换了 `worker-helper.js`（通常每次发版都会）：`systemctl restart harness-worker-helper`。平台依赖助手（`Requires=`、`After=`），systemd 会自动按“停平台 → 停助手 → 启助手 → 启平台”的顺序处理。
+   - 只换了平台文件：`systemctl restart harness-platform`。
+
+   不要在重启助手后再手动重启平台：平台刚起来时正在拉起各账号容器，再重启一次会打断这些请求，助手日志会出现 `worker startup timed out`。
+5. 平台启动后会重新拉起各账号容器。插件版本变了的账号会在启动时自动重装插件，约需一分钟，日志出现 `对话同步已启动` 即完成。不要直接 `docker restart` 账号容器：平台不认识绕过它重启的容器，该账号的工作区会返回 502，需要重启平台恢复。
+
 ## 首页与客户端下载
 
 - **客户端下载**：在 `platform.json` 设置 `"downloadsDir": "/opt/harness-sync/downloads"`，把安卓 App（`.apk`）和插件包（`.tgz`）放进该目录（root 所有、其他用户只读）。`/downloads`（中文）和 `/en/downloads`（英文）不登录也能访问，并列出每个文件的 SHA-256。只有文件名为普通字母、数字、点、横线、下划线的普通文件会被列出。
