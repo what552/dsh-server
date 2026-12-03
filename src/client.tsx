@@ -1,4 +1,5 @@
-import type { Capabilities } from './capabilities.js';
+import { PLUGIN_NAME, type Capabilities } from './capabilities.js';
+import { chooseUpdate, updateOutcome, type AvailableUpdate, type PluginManagerRemote } from './plugin-update.js';
 import { CloudAccountMenu, CloudModelNotice } from './managed-account.js';
 import { mountLocalAttachments } from './local-attachments.js';
 import { withMacVerification } from './web-verify.js';
@@ -25,6 +26,7 @@ type SlotContext = {
   layout: DriveLayout & { selectPanel(id: string): void };
   conversation: any;
   get?(key: string): any;
+  remote?: { pluginManager?: PluginManagerRemote };
   uiWorkspace: { openSession(id: string): void; view?: { setGroupBy(mode: string): void } };
   slots: {
     entriesOfSlot(name: string): any[];
@@ -42,8 +44,46 @@ function syncState(status: DriveListing['status']): { tone: string; text: string
   return { tone: 'warn', text: status.pending ? `正在同步 ${status.pending} 项` : '正在同步' };
 }
 
-function DrivePanel({ call, layout, pickDirectory, onPaired }: {
+const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Offers a newer published version of this plugin and installs it through Harness's plugin manager on one click.
+ * Shown only where the person manages the plugin themselves: platform-managed cloud workspaces are updated by the server.
+ */
+function UpdateNotice({ manager }: { manager?: PluginManagerRemote }) {
+  const [available, setAvailable] = useState<AvailableUpdate>();
+  const [state, setState] = useState<{ phase: 'idle' | 'running' | 'done'; tone?: 'good' | 'bad'; text?: string }>({ phase: 'idle' });
+  useEffect(() => {
+    if (!manager) return;
+    let stopped = false;
+    const check = async () => {
+      const answer = await manager.listVersions(PLUGIN_NAME, {}).catch(() => undefined);
+      if (!stopped) setAvailable(answer?.ok ? chooseUpdate(answer.value) : undefined);
+    };
+    void check();
+    const timer = setInterval(() => void check(), UPDATE_CHECK_MS);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [manager]);
+  if (!manager || (!available && state.phase !== 'done')) return null;
+  const run = async () => {
+    if (!available) return;
+    setState({ phase: 'running' });
+    const answer = await manager.updateBundle(PLUGIN_NAME, available.version, { registry: available.registry })
+      .catch((error: unknown) => ({ ok: false as const, error: { message: errorText(error) } }));
+    setState({ phase: 'done', ...updateOutcome(answer) });
+    if (answer.ok && answer.value.result.application !== 'failed') setAvailable(undefined);
+  };
+  if (state.phase === 'done') return <p role={state.tone === 'bad' ? 'alert' : 'status'} className="cos-banner">{state.text}</p>;
+  return <p role="status" className="cos-banner cos-update">
+    <span>插件有新版本 {available!.version}（当前 {available!.installed}）。</span>
+    <button type="button" className="cos-primary" disabled={state.phase === 'running'} onClick={() => void run()}>
+      {state.phase === 'running' ? '正在更新…' : '更新'}</button>
+  </p>;
+}
+
+function DrivePanel({ call, layout, pickDirectory, onPaired, pluginManager }: {
   call: PanelCall; layout: DriveLayout; pickDirectory?: () => Promise<string | null>; onPaired(environment: Environment): void;
+  pluginManager?: PluginManagerRemote;
 }) {
   const [path, setPath] = useState('.');
   const [query, setQuery] = useState('');
@@ -110,6 +150,7 @@ function DrivePanel({ call, layout, pickDirectory, onPaired }: {
           <button type="button" className="cos-icon" aria-label="刷新" title="刷新" onClick={reload}><RefreshIcon /></button>
         </div>
       </header>
+      {config && !config.managed && config.role !== 'cloud' && <UpdateNotice manager={pluginManager} />}
       {config?.error && <p role="alert" className="cos-banner">{config.error}</p>}
       {config?.restartRequired && <p role="status" className="cos-banner">新配对已保存，重启 Harness 后生效。</p>}
       {sync?.tone === 'bad' && drive?.status?.error && !showConfig && <p role="status" className="cos-banner">{drive.status.error}</p>}
@@ -216,7 +257,15 @@ export function apply(ctx: SlotContext) {
       throw new Error('草稿暂不可编辑。文件已保存在工作区。');
     }
   };
-  const facade = () => ({ call, appendToDraft, navigation, treeMode, menus: ctx.get?.('contextMenus'), openSession, layout: ctx.layout, pickDirectory, onPaired });
+  // Looked up when used rather than injected: a required inject would keep this plugin from loading in a Harness
+  // without the plugin manager, such as a platform-managed web profile.
+  const pluginManager = (): PluginManagerRemote | undefined => {
+    const remote = ctx.remote ?? ctx.get?.('remote');
+    const manager = remote?.pluginManager ?? ctx.get?.('remote.pluginManager');
+    return typeof manager?.listVersions === 'function' && typeof manager?.updateBundle === 'function' ? manager : undefined;
+  };
+  const facade = () => ({ call, appendToDraft, navigation, treeMode, menus: ctx.get?.('contextMenus'), openSession, layout: ctx.layout, pickDirectory, onPaired,
+    pluginManager: pluginManager() });
   ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: driveId, locale: 'common', inject: facade }, DrivePanel));
   ctx.slots.inject('sidebar.panellist', () => {
     const lifetime = new AbortController();
@@ -245,6 +294,8 @@ export function apply(ctx: SlotContext) {
 }
 
 const panelStyles = `
+.cos-update { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.cos-update button { flex:none; }
 .cos-narrow { max-width:760px; }
 .cos-conversations { list-style:none; margin:0; padding:0; display:grid; gap:2px; }
 .company-os-panel .cos-conversation { width:100%; height:auto; justify-content:flex-start; gap:12px; padding:11px 12px; border:0; border-radius:12px;

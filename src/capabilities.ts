@@ -1,6 +1,7 @@
 import manifest from '../packages/plugin/package.json' with {type:'json'};
 
 export const CAPABILITIES_PATH = '/api/v1/capabilities';
+export const PLUGIN_NAME = manifest.name;
 export const PLUGIN_VERSION = manifest.version;
 export const MINIMUM_PLUGIN_VERSION = '0.12.0-alpha.1';
 
