@@ -28,7 +28,7 @@ import { DevicePairings, pairingId } from './platform/pairing.js';
 import { mobileApi } from './platform/mobile.js';
 import { MacExecution } from './platform/mac-execution.js';
 import { WorkspaceHosts, WORKSPACE_COOKIE } from './platform/workspace-hosts.js';
-import { DEVICE_REVOKED, PANEL_ROUTE, PANEL_REMOTE_UPLOAD_ROUTE } from './routes.js';
+import { DEVICE_REVOKED, PANEL_ATTACHMENT_ROUTE, PANEL_ROUTE, PANEL_REMOTE_UPLOAD_ROUTE } from './routes.js';
 import { readMasterKey } from './platform/totp.js';
 import QRCode from 'qrcode';
 import { CAPABILITIES_PATH, MINIMUM_PLUGIN_VERSION, PLUGIN_VERSION } from './capabilities.js';
@@ -313,7 +313,7 @@ export async function createPlatform(options: Options) {
     try {
       if (action === 'verify') await accounts.reverify(session,input.code,input.password,ip,input.purpose === 'mac');
       else if (action === 'begin') {
-        const setup = accounts.beginTotp(session);
+        const setup = await accounts.beginTotp(session,input.currentPassword ?? input.current_password,ip);
         if (form) return totpSetupPage(res,setup.secret,await QRCode.toDataURL(setup.uri,{width:240,margin:2}));
         return json(res,200,setup);
       } else if (action === 'confirm') {
@@ -322,7 +322,7 @@ export async function createPlatform(options: Options) {
         if (form) return recoveryPage(res,recoveryCodes);
         return json(res,200,{recoveryCodes});
       } else if (action === 'disable') await accounts.disableTotp(session,input.password,input.code,ip);
-      else if (action === 'password') await accounts.changePassword(session,input.password,ip);
+      else if (action === 'password') await accounts.changePassword(session,input.password,input.currentPassword ?? input.current_password,input.code,ip);
       else throw new ProtocolError(404,'安全设置不存在');
       if (['confirm','disable','password'].includes(action ?? '')) reconcileRevocations();
       if (form) return redirect(res,'/account/'+destination);
@@ -571,7 +571,10 @@ export async function createPlatform(options: Options) {
     if (path.startsWith('/api/v1/') || path.startsWith('/sync/') || path.startsWith('/__harness/') || path === '/healthz') {
       throw new ProtocolError(404, '工作区地址不提供此接口');
     }
-    const contextual = method === 'POST' && ['/' + PANEL_ROUTE, '/' + PANEL_REMOTE_UPLOAD_ROUTE].includes(path);
+    // Requests that may reach the paired computer carry a single-use ticket naming the signed-in browser; reading a
+    // computer's conversations or attachments needs one as much as acting there does.
+    const contextual = method === 'POST' && ['/' + PANEL_ROUTE, '/' + PANEL_REMOTE_UPLOAD_ROUTE].includes(path) ||
+      method === 'GET' && path === '/' + PANEL_ATTACHMENT_ROUTE;
     return gateway.serve(req, res, path + url.search, session, contextual ? mac.issue(session, clientIp(req, proxies)) : undefined);
   }
 
@@ -739,7 +742,10 @@ export async function createPlatform(options: Options) {
       throw new ProtocolError(404, '云端工作区已迁到独立地址，请刷新页面');
     }
     sameOrigin(req, base.origin);
-    const contextual = method === 'POST' && ['/' + PANEL_ROUTE, '/' + PANEL_REMOTE_UPLOAD_ROUTE].includes(path);
+    // Requests that may reach the paired computer carry a single-use ticket naming the signed-in browser; reading a
+    // computer's conversations or attachments needs one as much as acting there does.
+    const contextual = method === 'POST' && ['/' + PANEL_ROUTE, '/' + PANEL_REMOTE_UPLOAD_ROUTE].includes(path) ||
+      method === 'GET' && path === '/' + PANEL_ATTACHMENT_ROUTE;
     return gateway.serve(req, res, path + url.search, session, contextual ? mac.issue(session,clientIp(req,proxies)) : undefined);
   }
 

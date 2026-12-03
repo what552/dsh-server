@@ -189,6 +189,7 @@ export function loginPage(response: ServerResponse, error?: string, status?: num
 }
 
 const password = '<label>密码<input name="password" type="password" autocomplete="current-password" maxlength="1024" required></label>';
+const currentPassword = '<label>当前密码<input name="current_password" type="password" autocomplete="current-password" maxlength="1024" required></label>';
 const code = '<label>验证码<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 位数字" required></label>';
 const action = (path: string, content: string, label: string) =>
   `<form method="post" action="${path}">${content}<button>${label}</button></form>`;
@@ -280,10 +281,10 @@ export function downloadsPage(response: ServerResponse, files: Download[], signe
 export function securityPage(response: ServerResponse, totp: boolean, error?: string, status = 200) {
   page(response,`${backToAccount}<h1>账号安全</h1>${alert(error)}
     <section class="group"><h2>登录密码</h2><details><summary>修改密码</summary>
-      ${action('/account/security/password','<label>新密码<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="1024" placeholder="至少 12 个字符" required></label>','保存密码')}</details></section>
+      ${action('/account/security/password',currentPassword+'<label>新密码<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="1024" placeholder="至少 12 个字符" required></label>'+(totp ? code : ''),'保存密码')}</details></section>
     <section class="group"><h2>二次验证</h2><p>${totp ? '已开启。登录时还需要验证器中的 6 位验证码。' : '开启后，每次登录还需输入验证器中的 6 位验证码。'}</p>
       ${totp ? '<details><summary>关闭二次验证</summary>'+action('/account/security/disable',password+code,'确认关闭')+'</details>' :
-        action('/account/security/begin','','设置验证器')}</section>`,status,true);
+        '<details><summary>设置验证器</summary>'+action('/account/security/begin',currentPassword,'继续')+'</details>'}</section>`,status,true);
 }
 
 export function verifyPage(response: ServerResponse, totp: boolean, destination: 'security'|'connections', error?: string, status = 428) {

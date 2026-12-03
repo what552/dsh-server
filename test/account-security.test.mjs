@@ -83,7 +83,11 @@ test('changing the password signs out every other browser, App and paired comput
   const other = await a.login(email, password, '127.0.0.2');
   const phone = a.issueMobile(await a.login(email, password, '127.0.0.3'), '127.0.0.3');
   const mac = a.issueDevice(account, 'test Mac', [account.spaceId]);
-  await a.changePassword(a.session(acting.token), 'replacement-password', '127.0.0.1');
+  // A session alone cannot change the password: the current password is required.
+  await assert.rejects(a.changePassword(a.session(acting.token), 'replacement-password', undefined, undefined, '127.0.0.1'), {status:401});
+  await assert.rejects(a.changePassword(a.session(acting.token), 'replacement-password', 'not-the-password', undefined, '127.0.0.1'), {status:401});
+  assert.ok(a.session(other.token), 'a refused change signs nobody out');
+  await a.changePassword(a.session(acting.token), 'replacement-password', password, undefined, '127.0.0.1');
   assert.ok(a.session(acting.token));
   assert.equal(a.session(other.token), undefined);
   assert.equal(a.mobileLogin(phone.token, '127.0.0.3'), undefined);
@@ -91,7 +95,7 @@ test('changing the password signs out every other browser, App and paired comput
   const again = a.issueMobile(await a.login(email, 'replacement-password', '127.0.0.4'), '127.0.0.4');
   const second = await a.login(email, 'replacement-password', '127.0.0.5');
   const fromPhone = a.mobileLogin(again.token, '127.0.0.4');
-  await a.changePassword(fromPhone, 'third-replacement-password', '127.0.0.4');
+  await a.changePassword(fromPhone, 'third-replacement-password', 'replacement-password', undefined, '127.0.0.4');
   assert.ok(a.mobileLogin(again.token, '127.0.0.4'), 'the App that changed the password stays signed in');
   assert.equal(a.session(second.token), undefined);
   assert.equal(a.session(acting.token), undefined);
@@ -107,7 +111,8 @@ test('RFC 6238 SHA1, enrollment, login challenge, replay, recovery and sudo wind
   t.after(() => a.close());
   await a.create(email,password);
   const original = a.session((await a.login(email,password,ip)).token);
-  const enrollment = a.beginTotp(original);
+  await assert.rejects(a.beginTotp(original, 'not-the-password', ip), {status:401});
+  const enrollment = await a.beginTotp(original, password, ip);
   let bits = 0, value = 0;
   const bytes = [];
   for (const letter of enrollment.secret) {
@@ -119,6 +124,13 @@ test('RFC 6238 SHA1, enrollment, login challenge, replay, recovery and sudo wind
   const recoveries = a.confirmTotp(original,code(),ip);
   assert.equal(recoveries.length,10);
   assert.ok(a.hasTotp(original.account.id));
+  // With two-factor sign-in on, the current password alone does not change the password either.
+  now += 30_000;
+  await assert.rejects(a.changePassword(original,'two-factor-replacement',password,undefined,ip),{status:401});
+  await a.changePassword(original,'two-factor-replacement',password,code(),ip);
+  await assert.rejects(a.login(email,password,ip),{status:401});
+  now += 30_000;
+  await a.changePassword(original,password,'two-factor-replacement',code(),ip);
   const login = () => a.login(email,password,ip);
   let pending = await login();
   assert.equal(pending.token,undefined);

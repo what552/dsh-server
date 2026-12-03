@@ -39,7 +39,7 @@ async function workerAction(ctx: Context, action: string, fields: Record<string,
   // the private Compose hostname. Use the same HTTP transport as the Web gateway.
   const response = await new Promise<IncomingMessage>((resolve,reject) => {
     const upstream = request(new URL('/'+(audio?PANEL_ASR_ROUTE:PANEL_ROUTE),worker.base),{method:'POST',
-      headers:{cookie:worker.cookie,origin:ctx.origin.origin,host:ctx.origin.host,'content-type':audio?.mime ?? 'application/json',...(audio || action==='mobile-options' || (action==='remote-control' && (String(fields.op).startsWith('app-') || fields.op==='composer-options')) ? {} : {[WEB_REQUEST_HEADER]:ctx.issue()})},
+      headers:{cookie:worker.cookie,origin:ctx.origin.origin,host:ctx.origin.host,'content-type':audio?.mime ?? 'application/json',...(audio || action==='mobile-options' ? {} : {[WEB_REQUEST_HEADER]:ctx.issue()})},
       signal:AbortSignal.any([ctx.signal,AbortSignal.timeout(audio?125_000:60_000)])},resolve);
     upstream.on('error',()=>reject(new ProtocolError(503,'云端工作区暂时不可用')));
     upstream.end(audio?.buffer ?? JSON.stringify({...fields,action}));

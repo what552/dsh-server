@@ -103,6 +103,11 @@ export function createHandoffRouter(options: ServerOptions | (Omit<ServerOptions
         if (pathname === '/v1/control/request' && side === 'cloud') {
           const cmd = controlCommand(data);
           const access = options.macAccess;
+          // Reading the computer's conversations, messages or attachments also needs a ticket from a signed-in browser or App:
+          // the workspace token alone, which an injected agent in the container holds, must not read the computer. The
+          // ticket is reserved rather than spent, since one browser request may read several pages, and reads do not open
+          // the computer's execution window. Only the model and preset catalogs stay readable without one.
+          if (access && !mutatesMac(cmd) && cmd.op !== 'shared-options') access.consume(data?.webRequest,true,true);
           const actor = access && cmd.op !== 'list' && mutatesMac(cmd) ? access.consume(data?.webRequest,true) : undefined;
           if (actor && cmd.op !== 'list' && access) {
             if (!access.check(actor,true)) {

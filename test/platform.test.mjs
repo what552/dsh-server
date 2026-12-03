@@ -117,7 +117,7 @@ test('App credentials stay device scoped, slide for thirty days, and die immedia
 test('App login requires the optional TOTP challenge and rejects replay',async t=>{
   const {users:[u],request,platform}=await fixture(t,{testUsers:['alice']});
   const web=platform.accounts.session(u.auth.Cookie.split('=')[1]);
-  const setup=platform.accounts.beginTotp(web);
+  const setup=await platform.accounts.beginTotp(web,password,'127.0.0.1');
   const step=Math.floor(Date.now()/30000);
   platform.accounts.confirmTotp(web,totpFixture(setup.secret,step-1),'127.0.0.1');
   const r=await request('/api/v1/mobile/login',{body:{email:u.account.email,password}});
@@ -345,7 +345,10 @@ test('only the private listener admits cloud credentials; accounts and Web stay 
 
 test('TOTP setup page generates a local QR and pairing requires a fresh session', async t => {
   const {users:[u],request} = await fixture(t);
-  const raw = await request('/account/security/begin',{auth:u.auth,body:new URLSearchParams(),form:true});
+  const refused = await request('/account/security/begin',{auth:u.auth,body:new URLSearchParams(),form:true});
+  assert.equal(refused.status,401);
+  assert.match(await refused.text(),/当前密码不正确/);
+  const raw = await request('/account/security/begin',{auth:u.auth,body:new URLSearchParams({current_password:password}),form:true});
   assert.equal(raw.status,200);
   assert.match(await raw.text(),/data:image\/png;base64,/);
 });
@@ -380,6 +383,19 @@ test('Mac dispatch and expired turn recovery use the originating Web session', a
     assert.equal(polled.command.op,op.op);
     assert.equal(polled.actor.ip,'198.51.100.2');
     assert.match(polled.actor.requestId,/^[a-f0-9-]{36}$/);
+    await local('/control/reply',{id:polled.id,value:{ok:true}});
+    assert.equal((await pending).status,200);
+  }
+  // Reading the computer needs a browser ticket too: the workspace token alone, which an injected agent in the
+  // container holds, gets nothing back (the second-round report's V2).
+  for (const op of [{op:'list'},{op:'read',session:'private-chat'},{op:'attachment',session:'private-chat',seq:1,index:0},
+    {op:'app-messages',session:'private-chat',cursor:0,limit:10}]) {
+    assert.equal((await command(op,false)).status,428,op.op+' without a ticket');
+    assert.equal((await cloud('/control/request',{...op,webRequest:'00000000-0000-4000-8000-000000000000'})).status,428,op.op+' with a forged ticket');
+    const pending = command(op);
+    const polled = await (await local('/control/poll',{guardVersion:1})).json();
+    assert.equal(polled.command.op,op.op);
+    assert.equal(polled.actor,undefined,'a read does not open the execution window on the computer');
     await local('/control/reply',{id:polled.id,value:{ok:true}});
     assert.equal((await pending).status,200);
   }
@@ -538,7 +554,7 @@ test('enabled TOTP protects browser pairing and signs out every browser that pre
   const {users:[u],request,platform} = await fixture(t);
   const prior = await request('/api/v1/login',{body:{email:u.account.email,password}});
   const oldCookie = {Cookie:prior.headers.getSetCookie()[0].split(';')[0]};
-  const setup = platform.accounts.beginTotp(platform.accounts.session(u.auth.Cookie.split('=')[1]));
+  const setup = await platform.accounts.beginTotp(platform.accounts.session(u.auth.Cookie.split('=')[1]),password,'127.0.0.1');
   const step = Math.floor(Date.now()/30_000);
   platform.accounts.confirmTotp(platform.accounts.session(u.auth.Cookie.split('=')[1]),totpFixture(setup.secret,step-1),'127.0.0.1');
   const pair = await beginPairing(request);
@@ -734,13 +750,16 @@ test('mobile account management shares Web freshness, TOTP, password and immedia
   assert.equal(macWindow(),true,'Apps that predate the purpose field still verify for the Mac');
   assert.equal((await app('/connections/devices',{id:stranger.deviceId})).status,404);
   const next='changed-synthetic-password';
-  assert.equal((await app('/security/password',{password:next})).status,200);
+  // The report's one-field request no longer changes the password.
+  assert.equal((await app('/security/password',{password:next})).status,401);
+  assert.equal((await app('/security/password',{password:next,currentPassword:'wrong-synthetic-password'})).status,401);
+  assert.equal((await app('/security/password',{password:next,currentPassword:password})).status,200);
   assert.equal((await request(prefix+'/login',{body:{email:user.account.email,password}})).status,401);
   // A password change signs out every other App and browser; the acting App stays signed in.
   assert.equal((await request(prefix+'/account',{auth:{Authorization:'Bearer '+second.token}})).status,401);
   assert.equal((await app('/account')).status,200);
   assert.equal((await app('/connections/sessions',{id:catalog.sessions[0].id})).status,404);
-  const step=Math.floor(Date.now()/30000), setup=await (await app('/security/begin',{})).json();
+  const step=Math.floor(Date.now()/30000), setup=await (await app('/security/begin',{currentPassword:next})).json();
   assert.ok(setup.uri.startsWith('otpauth://'));
   const result=await app('/security/confirm',{code:totpFixture(setup.secret,step-1)});
   assert.ok((await result.json()).recoveryCodes.length>0);

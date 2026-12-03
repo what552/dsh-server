@@ -98,7 +98,7 @@ try {
 
   const logged = await platform.accounts.login(email,password,'127.0.0.1');
   const login = platform.accounts.session(logged.token);
-  const {secret} = platform.accounts.beginTotp(login);
+  const {secret} = await platform.accounts.beginTotp(login,password,'127.0.0.1');
   const step = Math.floor(Date.now()/30_000);
   platform.accounts.confirmTotp(login,totpFixture(secret,step-1),'127.0.0.1');
   platform.accounts.logout(login);

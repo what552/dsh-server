@@ -1,6 +1,6 @@
 {
   "name": "dsh-server-monorepo",
-  "version": "0.12.0-alpha.25",
+  "version": "0.12.0-alpha.26",
   "license": "MIT",
   "private": true,
   "type": "module",

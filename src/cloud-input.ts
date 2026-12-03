@@ -56,7 +56,7 @@ export async function uploadToMac(request: Request, relay: (command:object, sign
 export async function remoteAttachment(request: Request, relay:(command:object, signal:AbortSignal)=>Promise<unknown>) {
   const query = new URL(request.url).searchParams;
   if (!query.has('seq') || !query.has('index')) throw new Error('附件标识不完整');
-  const result = await relay({op:'attachment',session:query.get('session'),seq:Number(query.get('seq')),index:Number(query.get('index'))},request.signal) as {name:string;data:string};
+  const result = await relay({op:'attachment',webRequest:request.headers.get(WEB_REQUEST_HEADER) ?? undefined,session:query.get('session'),seq:Number(query.get('seq')),index:Number(query.get('index'))},request.signal) as {name:string;data:string};
   const bytes = Buffer.from(result.data,'base64');
   const sha256 = digest(bytes);
   return servePreviewFile({id:sha256,etag:sha256,sha256,path:result.name,size:bytes.length,directory:false},

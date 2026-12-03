@@ -120,8 +120,8 @@ data: {"conversationId":"abc","data":{"turn":3,"itemId":"draft","replace":false,
 | GET `/connections` | 无 | `{devices,sessions}`。设备有 id、name、type、created、lastSeen、ip、expires、current。浏览器会话带 id、browser、created、lastSeen、ip、expires、current |
 | POST `/connections/devices` | `{id}` 或 `{id:"others",keep:设备ID}`，手机省略 keep 时保留本机 | `{ok:true}` |
 | POST `/connections/sessions` | `{id:浏览器会话ID}` 或 `{id:"others"}` | `{ok:true}` |
-| POST `/security/password` | `{password:新密码}`，12–1024 字符 | `{ok:true}` |
-| POST `/security/begin` | `{}` | `{secret,uri}`，用 otpauth URI 添加验证器 |
+| POST `/security/password` | `{password:新密码, currentPassword:当前密码, code?:验证码}`，新密码 12–1024 字符；已开启二次验证时必须带 `code` | `{ok:true}`；当前密码或验证码不对返回 401 |
+| POST `/security/begin` | `{currentPassword:当前密码}` | `{secret,uri}`，用 otpauth URI 添加验证器；当前密码不对返回 401 |
 | POST `/security/confirm` | `{code}` | `{recoveryCodes:[...]}`，保存一次性恢复码 |
 | POST `/security/disable` | `{password,code}` | `{ok:true}` |
 | POST `/logout` | `{}` | `{ok:true}`。立即吊销当前设备令牌、关闭其活动实时流，再次使用返回 401 |

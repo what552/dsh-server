@@ -408,9 +408,26 @@ export class Accounts {
     this.audit('session.verify','ok',id,peer,remote ? 'mac' : 'account');
   }
 
-  beginTotp(login: Login) {
+  /**
+   * Credential changes ask for what only the account holder knows, on top of a fresh session: the current password,
+   * and with two-factor sign-in a current code. A stolen session alone can no longer take the account over.
+   */
+  private async confirmIdentity(login: Login, current: unknown, code: unknown, peer: string, action: string) {
+    const id = login.account.id;
+    this.checkRate(login.account.email, peer, id);
+    const row = this.db.prepare('SELECT * FROM accounts WHERE id=? AND enabled=1').get(id) as unknown as AccountRow | undefined;
+    const totp = this.hasTotp(id);
+    if (!await this.passwordMatches(current, row) || !this.sessionActive(login.key) || (totp && !this.consumeCode(id, code, false, peer))) {
+      this.failedLogin(login.account.email, peer, id);
+      this.audit(action, 'denied', id, peer);
+      throw new ProtocolError(401, totp ? '当前密码或验证码无效' : '当前密码不正确');
+    }
+  }
+
+  async beginTotp(login: Login, current: unknown, peer: string) {
     this.requireFresh(login);
     if (this.hasTotp(login.account.id)) throw new ProtocolError(409, '二次验证已开启');
+    await this.confirmIdentity(login, current, undefined, peer, 'totp.begin');
     const raw = randomBytes(20), encoded = base32(raw);
     this.db.prepare('INSERT OR REPLACE INTO totp_enrollments VALUES (?,?,?)')
       .run(login.key,seal(raw,this.key(),login.account.id),this.now()+CHALLENGE_MS);
@@ -467,9 +484,10 @@ export class Accounts {
     this.audit('totp.disable','ok',id,peer);
   }
 
-  async changePassword(login: Login, password: unknown, peer: string) {
+  async changePassword(login: Login, password: unknown, current: unknown, code: unknown, peer: string) {
     this.requireFresh(login);
     this.validatePassword(password);
+    await this.confirmIdentity(login, current, code, peer, 'password.change');
     const salt = randomBytes(16).toString('hex');
     const hash = (await derive(password, salt, 64) as Buffer).toString('hex');
     this.requireFresh(login);

@@ -1,6 +1,6 @@
 {
   "name": "dsh-server",
-  "version": "0.12.0-alpha.25",
+  "version": "0.12.0-alpha.26",
   "license": "MIT",
   "private": true,
   "description": "dsh-server platform: accounts, drive, per-account cloud workspaces and conversation handoff.",

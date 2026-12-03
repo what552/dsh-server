@@ -1,6 +1,6 @@
 {
   "name": "dsh-server-plugin",
-  "version": "0.12.0-alpha.25",
+  "version": "0.12.0-alpha.26",
   "license": "MIT",
   "description": "DeepSeek Harness plugin for dsh-server: synced drive, conversation handoff between Mac and cloud, device pairing.",
   "type": "module",
